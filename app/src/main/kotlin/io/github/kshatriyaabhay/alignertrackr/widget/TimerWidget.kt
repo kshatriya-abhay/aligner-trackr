@@ -1,13 +1,13 @@
-package dev.abhay.alignertrackr.widget
+package io.github.kshatriyaabhay.alignertrackr.widget
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.widget.RemoteViews
-import dev.abhay.alignertrackr.R
-import dev.abhay.alignertrackr.Today
-import dev.abhay.alignertrackr.Tracker
+import io.github.kshatriyaabhay.alignertrackr.R
+import io.github.kshatriyaabhay.alignertrackr.Today
+import io.github.kshatriyaabhay.alignertrackr.Tracker
 
 /**
  * Home screen widget. The two Chronometers tick on their own while the aligners are out, so the

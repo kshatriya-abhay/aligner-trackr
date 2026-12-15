@@ -1,4 +1,4 @@
-package dev.abhay.alignertrackr
+package io.github.kshatriyaabhay.alignertrackr
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -8,8 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import dev.abhay.alignertrackr.ui.MainScreen
-import dev.abhay.alignertrackr.ui.theme.AlignerTrackrTheme
+import io.github.kshatriyaabhay.alignertrackr.ui.MainScreen
+import io.github.kshatriyaabhay.alignertrackr.ui.theme.AlignerTrackrTheme
 
 class MainActivity : ComponentActivity() {
   private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {

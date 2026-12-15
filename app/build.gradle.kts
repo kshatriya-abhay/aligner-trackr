@@ -4,12 +4,12 @@ plugins {
 }
 
 android {
-  namespace = "dev.abhay.alignertrackr"
+  namespace = "io.github.kshatriyaabhay.alignertrackr"
   compileSdk {
     version = release(37) { minorApiLevel = 2 }
   }
   defaultConfig {
-    applicationId = "dev.abhay.alignertrackr"
+    applicationId = "io.github.kshatriyaabhay.alignertrackr"
     minSdk = 31
     targetSdk = 37
     versionCode = 1

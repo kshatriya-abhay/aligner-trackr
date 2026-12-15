@@ -1,4 +1,4 @@
-package dev.abhay.alignertrackr.data
+package io.github.kshatriyaabhay.alignertrackr.data
 
 import android.content.Context
 import android.content.SharedPreferences

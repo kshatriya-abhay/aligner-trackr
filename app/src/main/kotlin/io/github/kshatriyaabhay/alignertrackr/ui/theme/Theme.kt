@@ -1,4 +1,4 @@
-package dev.abhay.alignertrackr.ui.theme
+package io.github.kshatriyaabhay.alignertrackr.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi

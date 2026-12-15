@@ -1,4 +1,4 @@
-package dev.abhay.alignertrackr
+package io.github.kshatriyaabhay.alignertrackr
 
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -11,11 +11,11 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import dev.abhay.alignertrackr.data.DayMath
-import dev.abhay.alignertrackr.data.TrackerState
-import dev.abhay.alignertrackr.data.TrackerStore
-import dev.abhay.alignertrackr.data.formatDuration
-import dev.abhay.alignertrackr.widget.TimerWidget
+import io.github.kshatriyaabhay.alignertrackr.data.DayMath
+import io.github.kshatriyaabhay.alignertrackr.data.TrackerState
+import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
+import io.github.kshatriyaabhay.alignertrackr.data.formatDuration
+import io.github.kshatriyaabhay.alignertrackr.widget.TimerWidget
 import java.time.ZoneId
 
 /** Snapshot of today's numbers, shared by the widget, notification and alarms. */
@@ -26,12 +26,12 @@ data class Today(val state: TrackerState, val totalMs: Long, val now: Long) {
 
 /** Entry point for every change: mutate the store, then bring widget, notification and alarms in line. */
 object Tracker {
-  const val ACTION_TOGGLE = "dev.abhay.alignertrackr.TOGGLE"
-  const val ACTION_STOP = "dev.abhay.alignertrackr.STOP"
-  const val ACTION_LIMIT = "dev.abhay.alignertrackr.LIMIT"
-  const val ACTION_MIDNIGHT = "dev.abhay.alignertrackr.MIDNIGHT"
-  const val ACTION_TICK = "dev.abhay.alignertrackr.TICK"
-  const val ACTION_LIVE_DISMISSED = "dev.abhay.alignertrackr.LIVE_DISMISSED"
+  const val ACTION_TOGGLE = "io.github.kshatriyaabhay.alignertrackr.TOGGLE"
+  const val ACTION_STOP = "io.github.kshatriyaabhay.alignertrackr.STOP"
+  const val ACTION_LIMIT = "io.github.kshatriyaabhay.alignertrackr.LIMIT"
+  const val ACTION_MIDNIGHT = "io.github.kshatriyaabhay.alignertrackr.MIDNIGHT"
+  const val ACTION_TICK = "io.github.kshatriyaabhay.alignertrackr.TICK"
+  const val ACTION_LIVE_DISMISSED = "io.github.kshatriyaabhay.alignertrackr.LIVE_DISMISSED"
 
   private const val CHANNEL_RUNNING = "running"
   private const val CHANNEL_ALERTS = "alerts"

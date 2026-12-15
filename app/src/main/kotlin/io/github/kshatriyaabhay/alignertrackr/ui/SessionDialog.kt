@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
-package dev.abhay.alignertrackr.ui
+package io.github.kshatriyaabhay.alignertrackr.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,8 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import dev.abhay.alignertrackr.data.Session
-import dev.abhay.alignertrackr.data.formatDuration
+import io.github.kshatriyaabhay.alignertrackr.data.Session
+import io.github.kshatriyaabhay.alignertrackr.data.formatDuration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime

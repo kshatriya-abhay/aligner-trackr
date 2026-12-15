@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
-package dev.abhay.alignertrackr.ui
+package io.github.kshatriyaabhay.alignertrackr.ui
 
 import android.text.format.DateFormat
 import androidx.compose.animation.animateColorAsState
@@ -62,13 +62,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.abhay.alignertrackr.R
-import dev.abhay.alignertrackr.Tracker
-import dev.abhay.alignertrackr.data.DayMath
-import dev.abhay.alignertrackr.data.Session
-import dev.abhay.alignertrackr.data.TrackerState
-import dev.abhay.alignertrackr.data.TrackerStore
-import dev.abhay.alignertrackr.data.formatDuration
+import io.github.kshatriyaabhay.alignertrackr.R
+import io.github.kshatriyaabhay.alignertrackr.Tracker
+import io.github.kshatriyaabhay.alignertrackr.data.DayMath
+import io.github.kshatriyaabhay.alignertrackr.data.Session
+import io.github.kshatriyaabhay.alignertrackr.data.TrackerState
+import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
+import io.github.kshatriyaabhay.alignertrackr.data.formatDuration
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneId
@@ -180,8 +180,8 @@ fun MainScreen() {
       onShare = { name, days ->
         store.setPatientName(name)
         sharing = false
-        val summary = dev.abhay.alignertrackr.data.Report.summarize(name, all, state.limitMs, System.currentTimeMillis(), zone, days)
-        dev.abhay.alignertrackr.report.ReportPdf.share(context, summary)
+        val summary = io.github.kshatriyaabhay.alignertrackr.data.Report.summarize(name, all, state.limitMs, System.currentTimeMillis(), zone, days)
+        io.github.kshatriyaabhay.alignertrackr.report.ReportPdf.share(context, summary)
       },
     )
   }
@@ -509,7 +509,7 @@ private fun WidgetPrompt() {
   androidx.compose.material3.FilledTonalButton(
     onClick = {
       manager.requestPinAppWidget(
-        android.content.ComponentName(context, dev.abhay.alignertrackr.widget.TimerWidget::class.java),
+        android.content.ComponentName(context, io.github.kshatriyaabhay.alignertrackr.widget.TimerWidget::class.java),
         null,
         null,
       )

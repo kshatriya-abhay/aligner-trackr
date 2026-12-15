@@ -3,9 +3,6 @@
 [tools]
 java = "temurin-21"
 
-[env]
-ANDROID_HOME = "{{env.HOME}}/Android/Sdk"
-
 [tasks.build]
 description = "Build the debug APK"
 run = "./gradlew :app:assembleDebug"
@@ -26,11 +23,11 @@ run = "android install --apks=app/build/outputs/apk/debug/app-debug.apk ${ANDROI
 [tasks.run]
 description = "Build, install and launch the app on the connected device or emulator"
 depends = ["build"]
-run = "android run --apks=app/build/outputs/apk/debug/app-debug.apk --activity=dev.abhay.alignertrackr.MainActivity ${ANDROID_SERIAL:+--device=$ANDROID_SERIAL}"
+run = "android run --apks=app/build/outputs/apk/debug/app-debug.apk --activity=io.github.kshatriyaabhay.alignertrackr.MainActivity ${ANDROID_SERIAL:+--device=$ANDROID_SERIAL}"
 
 [tasks.emulator]
-description = "Start the ferb-test emulator"
-run = "android emulator start ferb-test"
+description = "Start an emulator: AVD=<name> mise run emulator (see `android emulator list`)"
+run = "android emulator start ${AVD:?set AVD to an emulator name from android emulator list}"
 
 [tasks.screenshot]
 description = "Save a screenshot of the device screen to build/screen.png"

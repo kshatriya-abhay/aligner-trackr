@@ -1,4 +1,4 @@
-package dev.abhay.alignertrackr.data
+package io.github.kshatriyaabhay.alignertrackr.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -40,8 +40,8 @@ class ReportTest {
   }
 
   @Test fun summaryExcludesToday() {
-    val s = Report.summarize("  Abhay  ", sessions, limit, now, zone, 7)
-    assertEquals("Abhay", s.patient)
+    val s = Report.summarize("  Alex Doe  ", sessions, limit, now, zone, 7)
+    assertEquals("Alex Doe", s.patient)
     assertEquals(22 * 60 * min, s.goalMs)
     assertEquals(22 * 60 * min, s.averageWornMs) // (22h30m + 21h30m) / 2
     assertEquals(1, s.daysMet)

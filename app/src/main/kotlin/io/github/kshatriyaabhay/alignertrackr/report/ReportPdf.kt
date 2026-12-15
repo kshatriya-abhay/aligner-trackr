@@ -1,4 +1,4 @@
-package dev.abhay.alignertrackr.report
+package io.github.kshatriyaabhay.alignertrackr.report
 
 import android.content.ClipData
 import android.content.Context
@@ -10,8 +10,8 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
-import dev.abhay.alignertrackr.data.Report
-import dev.abhay.alignertrackr.data.formatDuration
+import io.github.kshatriyaabhay.alignertrackr.data.Report
+import io.github.kshatriyaabhay.alignertrackr.data.formatDuration
 import java.io.File
 import java.time.format.DateTimeFormatter
 import java.util.Locale

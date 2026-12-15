@@ -1,6 +1,6 @@
 # Aligner Trackr
 
-A personal Android app that tracks how long your aligners are out of your mouth each day.
+An Android app that tracks how long your clear aligners are out of your mouth each day.
 
 - A running total of out-of-tray time that resets at local midnight. A removal that crosses midnight is split between the two days.
 - A daily limit (2 hours by default, adjustable in 15-minute steps), with an alert when you reach it.
@@ -10,18 +10,32 @@ A personal Android app that tracks how long your aligners are out of your mouth 
 - A shareable PDF wear report for your orthodontist: patient name, worn time per day for 7, 14 or 30 days, a chart against the daily goal, and a summary. It never includes individual removals.
 - Material 3 Expressive design, using the colors from your wallpaper.
 
-## Workflows
+All data stays on the device. The app has no network access and no accounts.
 
-Everything runs through [mise](https://mise.jdx.dev):
+Requires Android 12 (API 31) or later. Live Updates need Android 16 or later.
+
+## Building
+
+You need the Android SDK (with platform 37.2) and [mise](https://mise.jdx.dev), which sets up Java and runs the project's workflows:
 
 ```sh
 mise install              # Java 21
 mise tasks                # list workflows
 mise run test             # unit tests
 mise run run              # build, install and launch the debug build
-mise run install-release  # build the release APK and install it on your phone
+mise run install-release  # build the release APK and install it on a connected phone
 ```
 
-With more than one device connected, choose one: `ANDROID_SERIAL=<serial> mise run run`.
+- Point Gradle at your SDK with `ANDROID_HOME` or `sdk.dir` in `local.properties`, as usual.
+- With more than one device connected, choose one: `ANDROID_SERIAL=<serial> mise run run`.
+- To start an emulator: `AVD=<name> mise run emulator`.
 
-The release build is signed with your local debug key. That's fine for sideloading onto your own phone, but keep using the same machine, or you'll have to uninstall the app (and lose its data) to update it.
+The release build is signed with your local debug key. That's fine for sideloading onto your own phone, but keep building on the same machine, or you'll have to uninstall the app (and lose its data) to update it.
+
+## Disclaimer
+
+This is a personal project, not medical software. Follow your orthodontist's instructions for how long to wear your aligners. The app isn't affiliated with or endorsed by any aligner brand or manufacturer.
+
+## License
+
+[MIT](LICENSE)
