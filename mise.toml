@@ -1,0 +1,50 @@
+# Toolchain and workflows. `mise install` sets up Java; `mise tasks` lists the workflows.
+# With more than one device connected, pick one: ANDROID_SERIAL=emulator-5554 mise run run
+[tools]
+java = "temurin-21"
+
+[env]
+ANDROID_HOME = "{{env.HOME}}/Android/Sdk"
+
+[tasks.build]
+description = "Build the debug APK"
+run = "./gradlew :app:assembleDebug"
+
+[tasks.test]
+description = "Run JVM unit tests"
+run = "./gradlew :app:testDebugUnitTest"
+
+[tasks.check]
+description = "Unit tests plus Android lint"
+run = "./gradlew :app:testDebugUnitTest :app:lintDebug"
+
+[tasks.install]
+description = "Build and install the debug APK on the connected device or emulator"
+depends = ["build"]
+run = "android install --apks=app/build/outputs/apk/debug/app-debug.apk ${ANDROID_SERIAL:+--device=$ANDROID_SERIAL}"
+
+[tasks.run]
+description = "Build, install and launch the app on the connected device or emulator"
+depends = ["build"]
+run = "android run --apks=app/build/outputs/apk/debug/app-debug.apk --activity=dev.abhay.alignertrackr.MainActivity ${ANDROID_SERIAL:+--device=$ANDROID_SERIAL}"
+
+[tasks.emulator]
+description = "Start the ferb-test emulator"
+run = "android emulator start ferb-test"
+
+[tasks.screenshot]
+description = "Save a screenshot of the device screen to build/screen.png"
+run = "mkdir -p build && android screen capture -o build/screen.png ${ANDROID_SERIAL:+--device=$ANDROID_SERIAL}"
+
+[tasks.release]
+description = "Build a release APK signed with the debug key (for sideloading onto your own phone)"
+run = "./gradlew :app:assembleRelease"
+
+[tasks.install-release]
+description = "Build the release APK and install it on the connected device (keeps your data)"
+depends = ["release"]
+run = "adb ${ANDROID_SERIAL:+-s $ANDROID_SERIAL} install -r app/build/outputs/apk/release/app-release.apk"
+
+[tasks.clean]
+description = "Remove build outputs"
+run = "./gradlew clean"

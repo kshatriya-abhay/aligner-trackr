@@ -1,0 +1,61 @@
+package dev.abhay.alignertrackr.data
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** One stretch with the aligners out. Times are wall-clock epoch millis; [end] is null while running. */
+data class Session(val start: Long, val end: Long?) {
+  fun endOr(now: Long): Long = end ?: now
+}
+
+data class TrackerState(
+  val sessions: List<Session>, // completed sessions, oldest first
+  val runningSince: Long?,
+  val limitMinutes: Int,
+) {
+  val isRunning: Boolean get() = runningSince != null
+  val limitMs: Long get() = limitMinutes * 60_000L
+
+  fun allSessions(): List<Session> = if (runningSince != null) sessions + Session(runningSince, null) else sessions
+}
+
+/** Time math kept free of Android so it can be unit-tested. Days run from local midnight to midnight. */
+object DayMath {
+  fun dayStart(day: LocalDate, zone: ZoneId): Long = day.atStartOfDay(zone).toInstant().toEpochMilli()
+
+  fun dayOf(millis: Long, zone: ZoneId): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+
+  /** Milliseconds out on [day], counting only the part of each session that falls inside it. */
+  fun totalOn(day: LocalDate, sessions: List<Session>, now: Long, zone: ZoneId): Long {
+    val from = dayStart(day, zone)
+    val to = dayStart(day.plusDays(1), zone)
+    return sessions.sumOf { s ->
+      val start = maxOf(s.start, from)
+      val end = minOf(s.endOr(now), to)
+      if (end > start) end - start else 0L
+    }
+  }
+
+  /** Sessions that touch [day], newest first. */
+  fun sessionsOn(day: LocalDate, sessions: List<Session>, now: Long, zone: ZoneId): List<Session> {
+    val from = dayStart(day, zone)
+    val to = dayStart(day.plusDays(1), zone)
+    return sessions.filter { it.start < to && it.endOr(now) > from }.sortedByDescending { it.start }
+  }
+
+  fun nextMidnight(now: Long, zone: ZoneId): Long = dayStart(dayOf(now, zone).plusDays(1), zone)
+}
+
+fun formatDuration(ms: Long, seconds: Boolean = false): String {
+  val totalSec = maxOf(ms, 0L) / 1000
+  val h = totalSec / 3600
+  val m = (totalSec % 3600) / 60
+  val s = totalSec % 60
+  return when {
+    seconds -> "%d:%02d:%02d".format(h, m, s)
+    h > 0 && m == 0L -> "${h}h"
+    h > 0 -> "${h}h ${m}m"
+    else -> "${m}m"
+  }
+}

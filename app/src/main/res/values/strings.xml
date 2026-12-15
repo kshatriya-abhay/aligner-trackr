@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Aligner Trackr</string>
+    <string name="widget_description">Start and stop the aligner timer and see today\'s total</string>
+</resources>

@@ -1,0 +1,64 @@
+package dev.abhay.alignertrackr.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+class DayMathTest {
+  private val zone = ZoneId.of("America/New_York")
+  private val day = LocalDate.of(2026, 12, 16)
+  private fun at(d: LocalDate, h: Int, m: Int = 0) = LocalDateTime.of(d, java.time.LocalTime.of(h, m)).atZone(zone).toInstant().toEpochMilli()
+  private val min = 60_000L
+
+  @Test fun sumsSessionsWithinDay() {
+    val sessions = listOf(Session(at(day, 8), at(day, 8, 30)), Session(at(day, 12), at(day, 12, 45)))
+    assertEquals(75 * min, DayMath.totalOn(day, sessions, at(day, 20), zone))
+  }
+
+  @Test fun runningSessionCountsUpToNow() {
+    val sessions = listOf(Session(at(day, 9), null))
+    assertEquals(20 * min, DayMath.totalOn(day, sessions, at(day, 9, 20), zone))
+  }
+
+  @Test fun sessionAcrossMidnightIsSplitBetweenDays() {
+    val prev = day.minusDays(1)
+    val sessions = listOf(Session(at(prev, 23, 30), at(day, 0, 20)))
+    assertEquals(30 * min, DayMath.totalOn(prev, sessions, at(day, 12), zone))
+    assertEquals(20 * min, DayMath.totalOn(day, sessions, at(day, 12), zone))
+  }
+
+  @Test fun runningSessionResetsAtMidnight() {
+    val prev = day.minusDays(1)
+    val sessions = listOf(Session(at(prev, 23, 0), null))
+    assertEquals(10 * min, DayMath.totalOn(day, sessions, at(day, 0, 10), zone))
+  }
+
+  @Test fun dstDayIsHandled() {
+    val dst = LocalDate.of(2026, 3, 8) // 23-hour day in New York
+    val sessions = listOf(Session(at(dst, 1, 30), at(dst, 3, 30)))
+    assertEquals(60 * min, DayMath.totalOn(dst, sessions, at(dst, 12), zone))
+    assertEquals(at(dst.plusDays(1), 0), DayMath.nextMidnight(at(dst, 12), zone))
+  }
+
+  @Test fun sessionsOnListsNewestFirst() {
+    val a = Session(at(day, 8), at(day, 9))
+    val b = Session(at(day, 13), null)
+    val other = Session(at(day.minusDays(2), 8), at(day.minusDays(2), 9))
+    assertEquals(listOf(b, a), DayMath.sessionsOn(day, listOf(other, a, b), at(day, 14), zone))
+  }
+
+  @Test fun encodeDecodeRoundTrip() {
+    val list = listOf(Session(1L, 2L), Session(30L, 400L))
+    assertEquals(list, TrackerStore.decode(TrackerStore.encode(list)))
+    assertEquals(emptyList<Session>(), TrackerStore.decode(""))
+  }
+
+  @Test fun formatsDurations() {
+    assertEquals("1h 5m", formatDuration(65 * min))
+    assertEquals("45m", formatDuration(45 * min))
+    assertEquals("2h", formatDuration(120 * min))
+    assertEquals("1:05:09", formatDuration(65 * min + 9_000, seconds = true))
+  }
+}

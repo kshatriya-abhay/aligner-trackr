@@ -1,0 +1,130 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
+package dev.abhay.alignertrackr.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import dev.abhay.alignertrackr.data.Session
+import dev.abhay.alignertrackr.data.formatDuration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+/**
+ * Fix a mistake: move a session's start or end, delete it, or (with [initial] null) log one you
+ * forgot to time. A running session only has a start to move.
+ */
+@Composable
+fun SessionDialog(
+  initial: Session?,
+  now: Long,
+  onDismiss: () -> Unit,
+  onSave: (Session) -> Unit,
+  onDelete: (() -> Unit)?,
+) {
+  val running = initial != null && initial.end == null
+  var start by remember { mutableLongStateOf(initial?.start ?: (now - 15 * 60_000L)) }
+  var end by remember { mutableLongStateOf(initial?.end ?: now) }
+  var picking by remember { mutableStateOf<String?>(null) }
+
+  val valid = start <= now && (running || (end > start && end <= now))
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(if (initial == null) "Add a removal" else "Edit removal") },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TimeRow("Taken out", clock(start)) { picking = "start" }
+        if (!running) TimeRow("Put back in", clock(end)) { picking = "end" }
+        Text(
+          if (valid) "Duration ${formatDuration((if (running) now else end) - start)}"
+          else "The end must be after the start, and neither can be in the future.",
+          color = if (valid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+          style = MaterialTheme.typography.bodyMedium,
+        )
+      }
+    },
+    confirmButton = {
+      TextButton(enabled = valid, onClick = { onSave(Session(start, if (running) null else end)) }) { Text("Save") }
+    },
+    dismissButton = {
+      Row {
+        if (onDelete != null) {
+          TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+        }
+        TextButton(onClick = onDismiss) { Text("Cancel") }
+      }
+    },
+  )
+
+  picking?.let { which ->
+    val current = if (which == "start") start else end
+    TimeDialog(
+      initial = current,
+      onDismiss = { picking = null },
+      onPick = { h, m ->
+        val picked = withTime(current, h, m)
+        if (which == "start") start = picked else end = picked
+        picking = null
+      },
+    )
+  }
+}
+
+@Composable
+private fun TimeRow(label: String, time: String, onClick: () -> Unit) {
+  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    FilledTonalButton(onClick = onClick, shapes = ButtonDefaults.shapes()) {
+      Text(time, style = MaterialTheme.typography.titleMedium)
+    }
+  }
+}
+
+@Composable
+private fun TimeDialog(initial: Long, onDismiss: () -> Unit, onPick: (Int, Int) -> Unit) {
+  val zoned = Instant.ofEpochMilli(initial).atZone(ZoneId.systemDefault())
+  val state = rememberTimePickerState(
+    initialHour = zoned.hour,
+    initialMinute = zoned.minute,
+    is24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current),
+  )
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    text = { TimePicker(state) },
+    confirmButton = { TextButton(onClick = { onPick(state.hour, state.minute) }) { Text("OK") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+  )
+}
+
+/** Same calendar day as [base], at the picked time. */
+private fun withTime(base: Long, hour: Int, minute: Int): Long {
+  val z: ZonedDateTime = Instant.ofEpochMilli(base).atZone(ZoneId.systemDefault())
+  return z.withHour(hour).withMinute(minute).withSecond(0).withNano(0).toInstant().toEpochMilli()
+}
+
+@Composable
+private fun clock(millis: Long): String =
+  android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(millis))
