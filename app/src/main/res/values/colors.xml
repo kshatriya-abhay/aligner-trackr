@@ -8,4 +8,6 @@
     <color name="widget_text_secondary">@android:color/system_neutral2_700</color>
     <color name="widget_button">@android:color/system_accent1_600</color>
     <color name="widget_button_text">@android:color/system_accent1_0</color>
+    <!-- The Live Update's progress past the daily limit. -->
+    <color name="live_over_limit">#FFBA1A1A</color>
 </resources>

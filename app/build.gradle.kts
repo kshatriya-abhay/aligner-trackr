@@ -17,12 +17,20 @@ android {
   }
 
   buildTypes {
+    // Unsigned: release/release.sh signs it with the release key, which Gradle never sees.
     release {
-      // Personal sideload build: signed with the local debug key, shrunk with R8.
-      signingConfig = signingConfigs.getByName("debug")
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+    // The release build (R8) as its own app, ….alignertrackr.smoke, signed with the debug key: to try
+    // a change on the phone beside the installed release, whose data stays untouched.
+    create("smoke") {
+      initWith(getByName("release"))
+      applicationIdSuffix = ".smoke"
+      versionNameSuffix = "-smoke"
+      signingConfig = signingConfigs.getByName("debug")
+      matchingFallbacks += listOf("release")
     }
   }
   compileOptions {

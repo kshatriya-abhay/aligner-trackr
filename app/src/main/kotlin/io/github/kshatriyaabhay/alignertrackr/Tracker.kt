@@ -139,7 +139,8 @@ object Tracker {
     val limitMin = (today.state.limitMs / 60_000).toInt()
     val totalMin = (today.totalMs / 60_000).toInt()
     val accent = context.getColor(android.R.color.system_accent1_500)
-    val warn = context.getColor(android.R.color.system_error_500)
+    // Our own red: the system's error palette (system_error_500) only exists from Android 15.
+    val warn = context.getColor(R.color.live_over_limit)
     val style = NotificationCompat.ProgressStyle()
       .setStyledByProgress(true)
       .setProgressTrackerIcon(IconCompat.createWithResource(context, R.drawable.ic_tooth))

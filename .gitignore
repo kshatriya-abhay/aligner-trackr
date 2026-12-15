@@ -17,3 +17,6 @@ build/
 .kotlin/
 /local.properties
 local.properties
+
+# Release APKs and their records (mise run release, rc:check)
+dist/

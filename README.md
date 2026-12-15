@@ -23,14 +23,18 @@ mise install              # Java 21
 mise tasks                # list workflows
 mise run test             # unit tests
 mise run run              # build, install and launch the debug build
-mise run install-release  # build the release APK and install it on a connected phone
+mise run smoke            # the release build (R8) as a separate app, beside an installed release
 ```
 
 - Point Gradle at your SDK with `ANDROID_HOME` or `sdk.dir` in `local.properties`, as usual.
 - With more than one device connected, choose one: `ANDROID_SERIAL=<serial> mise run run`.
 - To start an emulator: `AVD=<name> mise run emulator`.
 
-The release build is signed with your local debug key. That's fine for sideloading onto your own phone, but keep building on the same machine, or you'll have to uninstall the app (and lose its data) to update it.
+## Installing
+
+Download the APK from the [latest release](https://github.com/kshatriya-abhay/aligner-trackr/releases/latest) and open it on your phone. Every release is signed with the same key (its certificate's SHA-256 is in [release-cert.sha256](release-cert.sha256)), so updates install over it and keep your data.
+
+How releases are built, checked and published: [docs/development.md](docs/development.md). What changed in each: [CHANGELOG.md](CHANGELOG.md).
 
 ## Disclaimer
 

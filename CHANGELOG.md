@@ -1,0 +1,12 @@
+# Changelog
+
+## 1.0
+
+The first release.
+
+- **Daily timer.** Tap when your aligners come out and again when they go back in. The day's total resets at midnight, and a removal that crosses midnight is split between the two days.
+- **Daily limit.** 2 hours out by default, adjustable in 15-minute steps. An alert tells you when you reach it.
+- **Home screen widget.** Starts and stops the timer, and shows today's total and the time left (or over).
+- **Live Update** (Android 16 and later). While your aligners are out, a status bar chip counts down to the limit, and the lock screen shows your progress, with an "Aligners in" button.
+- **Today's removals.** Edit or delete one, or add one you forgot to time. A 7-day chart shows how the week went.
+- **Wear report.** Share a PDF for your orthodontist with the patient's name and the worn time per day for 7, 14 or 30 days. Individual removals are never included.

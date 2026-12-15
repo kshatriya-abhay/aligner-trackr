@@ -1,0 +1,4 @@
+<resources>
+    <!-- Told apart from the installed release in the launcher. -->
+    <string name="app_name">Aligner Trackr (smoke)</string>
+</resources>

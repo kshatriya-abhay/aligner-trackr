@@ -1,0 +1,36 @@
+# Development
+
+## Testing
+
+- `mise run test`: unit tests (time math and the wear report), no device. They run on every change.
+- `mise run check`: the unit tests and Android lint, as CI runs them on every push.
+- `mise run run`: the debug build on a connected phone or emulator. `mise run smoke` installs the release build (R8) as a separate app, "Aligner Trackr (smoke)", so you can try it beside the installed release without touching its data.
+
+The emulator scripts drive the UI with Google's Android CLI (`android`) through `release/rc-ui.py`. Every call passes `--no-metrics`, and the CLI version they were checked with is pinned in `release/android-cli.version` (another version only warns).
+
+## Releasing
+
+Releases are built and signed on the maintainer's computer. CI never sees the key.
+
+1. Write the version's section in `CHANGELOG.md` (`## <version>`), and set `versionName` and `versionCode` in `app/build.gradle.kts`. Commit and push.
+2. `mise run release` builds and signs `dist/aligner-trackr-<version>.apk` from that commit (you run it: it asks for the key alias and keystore password). It refuses with uncommitted changes, if R8 removed a class Android creates by name, if the APK is debuggable, or if the signing certificate doesn't match `release-cert.sha256`.
+3. `mise run rc:check` checks that exact APK on an emulator (never a phone) and writes `dist/aligner-trackr-<version>.rc`. It uses a running emulator, or starts one headless (`RC_AVD`, else the first AVD) and stops it after. Each pass starts with the app uninstalled and needs an empty crash buffer:
+   - **upgrade:** the last published release, with a removal logged through its own screen, then this APK installed over it: the removal must still be there. Recorded as skipped while there's no earlier release.
+   - **fresh:** this APK alone: the timer and its notification, a shared PDF report, and a cold start.
+4. The checklist below, on the phone, then `mise run rc:check phone` to record your answer.
+5. `mise run publish` makes the GitHub release `v<version>`, with the APK, its SHA-256 and the changelog section as notes. It refuses unless the record is for this APK's sha256 and commit and says pass for all three, the commit is pushed, and you type the version.
+
+A new build (a fix after a failed check) is a new APK: it gets a new sha256, and the checks start again from step 3.
+
+## Release candidate on the phone
+
+1. Install the candidate: `adb install -r dist/aligner-trackr-<version>.apk`. Over an installed release, never uninstall first: that deletes your logged removals.
+2. Open the app. Today's total and your removals are as before, and it doesn't close.
+3. Tap **Take aligners out**. The Live Update appears: the status bar chip counts down, and the lock screen shows the progress bar.
+4. Tap **Aligners in** on the notification. The timer stops and the removal is listed.
+5. On the home screen widget, tap **Take out**, then **Put in**. The app shows both changes.
+6. Share a 7-day report. The PDF opens in a PDF viewer, with the patient's name and no individual removals.
+7. Force-stop the app (Settings → Apps → Aligner Trackr → Force stop) and open it again: it opens.
+8. `adb logcat -b crash -d` has nothing from `io.github.kshatriyaabhay.alignertrackr`.
+
+All eight pass: answer `pass`. Otherwise `fail` and what went wrong, and fix it before publishing.

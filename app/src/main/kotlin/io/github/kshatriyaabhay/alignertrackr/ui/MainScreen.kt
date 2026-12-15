@@ -74,7 +74,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun MainScreen() {
@@ -465,7 +464,7 @@ private fun DayBar(day: LocalDate, total: Long, fraction: Float, over: Boolean, 
     }
     Spacer(Modifier.height(6.dp))
     Text(
-      day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+      day.dayOfWeek.getDisplayName(TextStyle.NARROW, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
       style = if (isToday) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
       color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
     )

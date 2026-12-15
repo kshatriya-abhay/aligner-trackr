@@ -33,14 +33,28 @@ run = "android emulator start ${AVD:?set AVD to an emulator name from android em
 description = "Save a screenshot of the device screen to build/screen.png"
 run = "mkdir -p build && android screen capture -o build/screen.png ${ANDROID_SERIAL:+--device=$ANDROID_SERIAL}"
 
-[tasks.release]
-description = "Build a release APK signed with the debug key (for sideloading onto your own phone)"
-run = "./gradlew :app:assembleRelease"
+[tasks.smoke]
+description = "Build the release build (R8) as its own app, signed with the debug key, and install it beside the real release"
+run = """
+./gradlew :app:assembleSmoke
+adb ${ANDROID_SERIAL:+-s $ANDROID_SERIAL} install -r app/build/outputs/apk/smoke/app-smoke.apk
+"""
 
-[tasks.install-release]
-description = "Build the release APK and install it on the connected device (keeps your data)"
-depends = ["release"]
-run = "adb ${ANDROID_SERIAL:+-s $ANDROID_SERIAL} install -r app/build/outputs/apk/release/app-release.apk"
+[tasks.release]
+description = "Build the release APK and sign it with the release key (asks for what isn't set): dist/aligner-trackr-<version>.apk"
+raw = true
+run = "release/release.sh"
+
+[tasks."rc:check"]
+description = "Check the release candidate (dist's signed APK) on an emulator and write its record; rc:check phone records the phone checklist"
+usage = 'arg "[step]" help="phone: record your answer to the phone checklist (docs/development.md)"'
+raw = true
+run = 'release/rc-check.sh ${usage_step:-}'
+
+[tasks.publish]
+description = "Publish dist's APK as a GitHub release (you run it: it asks you to type the version)"
+raw = true
+run = "release/publish.sh"
 
 [tasks.clean]
 description = "Remove build outputs"
