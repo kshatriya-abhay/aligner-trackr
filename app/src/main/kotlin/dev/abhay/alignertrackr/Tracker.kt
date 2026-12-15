@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import dev.abhay.alignertrackr.data.DayMath
 import dev.abhay.alignertrackr.data.TrackerState
 import dev.abhay.alignertrackr.data.TrackerStore
@@ -29,6 +30,8 @@ object Tracker {
   const val ACTION_STOP = "dev.abhay.alignertrackr.STOP"
   const val ACTION_LIMIT = "dev.abhay.alignertrackr.LIMIT"
   const val ACTION_MIDNIGHT = "dev.abhay.alignertrackr.MIDNIGHT"
+  const val ACTION_TICK = "dev.abhay.alignertrackr.TICK"
+  const val ACTION_LIVE_DISMISSED = "dev.abhay.alignertrackr.LIVE_DISMISSED"
 
   private const val CHANNEL_RUNNING = "running"
   private const val CHANNEL_ALERTS = "alerts"
@@ -80,30 +83,48 @@ object Tracker {
     )
   }
 
+  /**
+   * The "Aligners out" notification, posted as a Live Update: a promoted ongoing notification that
+   * shows as a chip in the status bar, at the top of the shade and on the lock screen (Android 16+).
+   * Older versions get the same notification without promotion.
+   */
   private fun updateNotification(context: Context, today: Today) {
     val nm = NotificationManagerCompat.from(context)
-    if (!today.state.isRunning) {
+    val store = TrackerStore(context)
+    val since = today.state.runningSince
+    // Respect a swipe-away: once dismissed, don't bring it back until the next removal.
+    if (since == null || store.liveDismissedFor() == since) {
       nm.cancel(NOTIF_RUNNING)
       return
     }
     if (!nm.areNotificationsEnabled()) return
     ensureChannels(context)
-    val text = if (today.overLimit) {
-      "Over today's ${formatDuration(today.state.limitMs)} limit"
+
+    val limit = today.state.limitMs
+    val over = today.overLimit
+    val text = if (over) {
+      "${formatDuration(-today.remainingMs)} over your ${formatDuration(limit)} limit"
     } else {
-      "Limit reached at ${clock(context, today.now + today.remainingMs)} if you keep them out"
+      "${formatDuration(today.remainingMs)} left · limit at ${clock(context, today.now + today.remainingMs)}"
     }
+
     val notification = NotificationCompat.Builder(context, CHANNEL_RUNNING)
       .setSmallIcon(R.drawable.ic_tooth)
-      .setContentTitle("Aligners out")
+      .setContentTitle("Aligners out · ${formatDuration(today.totalMs)} today")
       .setContentText(text)
+      .setStyle(progressStyle(context, today))
       .setOngoing(true)
+      .setRequestPromotedOngoing(true)
       .setOnlyAlertOnce(true)
+      .setSilent(true)
       .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+      // Status bar chip: counts down to the limit, then counts up the time over it.
       .setUsesChronometer(true)
+      .setChronometerCountDown(!over)
       .setShowWhen(true)
-      .setWhen(today.now - today.totalMs) // chronometer shows today's total, not just this session
+      .setWhen(today.now + today.remainingMs)
       .setContentIntent(openApp(context))
+      .setDeleteIntent(broadcast(context, ACTION_LIVE_DISMISSED, 12))
       .addAction(0, "Aligners in", broadcast(context, ACTION_STOP, 10))
       .build()
     try {
@@ -111,6 +132,23 @@ object Tracker {
     } catch (_: SecurityException) {
       // Notification permission was revoked; the widget still works.
     }
+  }
+
+  /** Progress toward the daily limit, in minutes. Past the limit, a red segment shows the overrun. */
+  private fun progressStyle(context: Context, today: Today): NotificationCompat.ProgressStyle {
+    val limitMin = (today.state.limitMs / 60_000).toInt()
+    val totalMin = (today.totalMs / 60_000).toInt()
+    val accent = context.getColor(android.R.color.system_accent1_500)
+    val warn = context.getColor(android.R.color.system_error_500)
+    val style = NotificationCompat.ProgressStyle()
+      .setStyledByProgress(true)
+      .setProgressTrackerIcon(IconCompat.createWithResource(context, R.drawable.ic_tooth))
+      .addProgressSegment(NotificationCompat.ProgressStyle.Segment(limitMin).setColor(accent))
+    if (today.overLimit) {
+      style.addProgressSegment(NotificationCompat.ProgressStyle.Segment(maxOf(totalMin - limitMin, 1)).setColor(warn))
+      style.addProgressPoint(NotificationCompat.ProgressStyle.Point(limitMin).setColor(warn))
+    }
+    return style.setProgress(totalMin)
   }
 
   private fun notifyLimitReached(context: Context, today: Today) {
@@ -147,6 +185,16 @@ object Tracker {
       setAlarm(am, today.now + today.remainingMs, limitIntent)
     } else {
       am.cancel(limitIntent)
+    }
+
+    // While running, refresh once a minute so the Live Update's progress bar keeps moving.
+    // Doze throttles this when the screen is off, which is fine: nobody is looking then.
+    val tickIntent = broadcast(context, ACTION_TICK, 22)
+    val live = today.state.runningSince?.let { it != TrackerStore(context).liveDismissedFor() } ?: false
+    if (live) {
+      setAlarm(am, today.now + 60_000 - today.totalMs % 60_000, tickIntent)
+    } else {
+      am.cancel(tickIntent)
     }
   }
 
@@ -193,6 +241,10 @@ class TrackerReceiver : BroadcastReceiver() {
       Tracker.ACTION_STOP -> {
         Tracker.stop(context)
         Tracker.clearLimitAlert(context)
+      }
+      Tracker.ACTION_LIVE_DISMISSED -> {
+        TrackerStore(context).read().runningSince?.let { TrackerStore(context).setLiveDismissedFor(it) }
+        Tracker.sync(context)
       }
       Tracker.ACTION_LIMIT -> {
         Tracker.onLimitAlarm(context)

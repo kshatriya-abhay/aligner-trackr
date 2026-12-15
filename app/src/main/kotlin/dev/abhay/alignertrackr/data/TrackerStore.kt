@@ -56,6 +56,13 @@ class TrackerStore(context: Context) {
     prefs.edit().putString(KEY_SESSIONS, encode((read().sessions + session).sortedBy { it.start })).commit()
   }
 
+  /** The removal (by start time) whose Live Update the user swiped away, so it isn't reposted. */
+  fun liveDismissedFor(): Long = prefs.getLong(KEY_LIVE_DISMISSED, 0L)
+
+  fun setLiveDismissedFor(runningSince: Long) {
+    prefs.edit().putLong(KEY_LIVE_DISMISSED, runningSince).commit()
+  }
+
   fun setLimitMinutes(minutes: Int) {
     prefs.edit().putInt(KEY_LIMIT, minutes.coerceIn(15, 6 * 60)).commit()
   }
@@ -78,6 +85,7 @@ class TrackerStore(context: Context) {
     private const val KEY_SESSIONS = "sessions"
     private const val KEY_RUNNING = "running_since"
     private const val KEY_LIMIT = "limit_minutes"
+    private const val KEY_LIVE_DISMISSED = "live_dismissed_for"
 
     fun encode(list: List<Session>): String = list.joinToString(";") { "${it.start}-${it.end}" }
 
