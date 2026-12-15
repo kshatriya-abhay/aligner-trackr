@@ -63,6 +63,13 @@ class TrackerStore(context: Context) {
     prefs.edit().putLong(KEY_LIVE_DISMISSED, runningSince).commit()
   }
 
+  /** Last patient name typed into the share dialog, so it doesn't have to be retyped. */
+  fun patientName(): String = prefs.getString(KEY_PATIENT, "") ?: ""
+
+  fun setPatientName(name: String) {
+    prefs.edit().putString(KEY_PATIENT, name.trim()).apply()
+  }
+
   fun setLimitMinutes(minutes: Int) {
     prefs.edit().putInt(KEY_LIMIT, minutes.coerceIn(15, 6 * 60)).commit()
   }
@@ -86,6 +93,7 @@ class TrackerStore(context: Context) {
     private const val KEY_RUNNING = "running_since"
     private const val KEY_LIMIT = "limit_minutes"
     private const val KEY_LIVE_DISMISSED = "live_dismissed_for"
+    private const val KEY_PATIENT = "patient_name"
 
     fun encode(list: List<Session>): String = list.joinToString(";") { "${it.start}-${it.end}" }
 

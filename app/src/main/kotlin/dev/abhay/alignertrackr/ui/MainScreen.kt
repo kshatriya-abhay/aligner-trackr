@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -98,6 +99,7 @@ fun MainScreen() {
 
   var editing by remember { mutableStateOf<Session?>(null) }
   var adding by remember { mutableStateOf(false) }
+  var sharing by remember { mutableStateOf(false) }
 
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   Scaffold(
@@ -106,6 +108,11 @@ fun MainScreen() {
       LargeFlexibleTopAppBar(
         title = { Text("Aligner Trackr") },
         subtitle = { Text(today.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM"))) },
+        actions = {
+          androidx.compose.material3.IconButton(onClick = { sharing = true }, shapes = androidx.compose.material3.IconButtonDefaults.shapes()) {
+            Icon(Icons.Filled.Share, contentDescription = "Share wear report")
+          }
+        },
         scrollBehavior = scroll,
       )
     },
@@ -164,6 +171,18 @@ fun MainScreen() {
       onDismiss = { editing = null },
       onSave = { new -> store.replace(s, new); Tracker.sync(context); editing = null },
       onDelete = { store.replace(s, null); Tracker.sync(context); editing = null },
+    )
+  }
+  if (sharing) {
+    ShareDialog(
+      initialName = remember { store.patientName() },
+      onDismiss = { sharing = false },
+      onShare = { name, days ->
+        store.setPatientName(name)
+        sharing = false
+        val summary = dev.abhay.alignertrackr.data.Report.summarize(name, all, state.limitMs, System.currentTimeMillis(), zone, days)
+        dev.abhay.alignertrackr.report.ReportPdf.share(context, summary)
+      },
     )
   }
   if (adding) {
