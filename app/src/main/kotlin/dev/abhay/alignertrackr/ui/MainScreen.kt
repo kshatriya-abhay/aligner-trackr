@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,7 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.ToggleButtonShapes
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -119,19 +120,29 @@ fun MainScreen() {
       ),
       verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-      item { TimerHero(state, total, now) }
       item {
-        Spacer(Modifier.height(16.dp))
-        TimerToggle(state.isRunning) { Tracker.toggle(context) }
+        // Hero card: big top corners, bigger bottom corners, so it reads as one object.
+        Surface(
+          shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 48.dp, bottomEnd = 48.dp),
+          color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+          Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+            TimerHero(state, total, now)
+            Spacer(Modifier.height(20.dp))
+            TimerControls(state.isRunning, onToggle = { Tracker.toggle(context) }, onAdd = { adding = true })
+          }
+        }
+        Spacer(Modifier.height(12.dp))
+        StatTiles(todaySessions, all, now, zone, state.limitMs)
         Spacer(Modifier.height(28.dp))
       }
 
-      item { SectionHeader("Today", action = { AddButton { adding = true } }) }
+      item { SectionHeader("Today") }
       if (todaySessions.isEmpty()) {
-        item { EmptyRow("No removals yet today") }
+        item { EmptyState() }
       }
       itemsIndexed(todaySessions, key = { _, s -> s.start }) { i, s ->
-        SessionRow(s, now, position(i, todaySessions.size)) { editing = s }
+        SessionRow(s, now, i, todaySessions.size) { editing = s }
       }
 
       item {
@@ -223,35 +234,120 @@ private fun TimerHero(state: TrackerState, total: Long, now: Long) {
   }
 }
 
-/** Large shape-morphing toggle: pill when idle, squarer when running (checked). */
+/**
+ * Connected button group: the wide start/stop toggle and a small "log a removal" button share one
+ * row with tight inner corners. The toggle morphs from pill (idle) to rounded square (running).
+ */
 @Composable
-private fun TimerToggle(running: Boolean, onToggle: () -> Unit) {
-  ToggleButton(
-    checked = running,
-    onCheckedChange = { onToggle() },
-    modifier = Modifier.fillMaxWidth().height(96.dp),
-    // Pill when idle, rounded square while running: the shape itself says which state you're in.
-    shapes = ToggleButtonShapes(
-      shape = RoundedCornerShape(48.dp),
-      pressedShape = RoundedCornerShape(20.dp),
-      checkedShape = RoundedCornerShape(28.dp),
-    ),
-    colors = ToggleButtonDefaults.colors(
-      containerColor = MaterialTheme.colorScheme.primary,
-      contentColor = MaterialTheme.colorScheme.onPrimary,
-      checkedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-      checkedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-    ),
+private fun TimerControls(running: Boolean, onToggle: () -> Unit, onAdd: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().height(96.dp),
+    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
   ) {
-    Icon(
-      if (running) painterResource(R.drawable.ic_stop) else painterResource(R.drawable.ic_play),
-      contentDescription = null,
-      modifier = Modifier.size(32.dp),
-    )
-    Spacer(Modifier.width(12.dp))
+    ToggleButton(
+      checked = running,
+      onCheckedChange = { onToggle() },
+      modifier = Modifier.weight(1f).fillMaxHeight(),
+      shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(
+        shape = RoundedCornerShape(topStart = 48.dp, bottomStart = 48.dp, topEnd = 12.dp, bottomEnd = 12.dp),
+        pressedShape = RoundedCornerShape(20.dp),
+        checkedShape = RoundedCornerShape(28.dp),
+      ),
+      colors = ToggleButtonDefaults.colors(
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        checkedContainerColor = MaterialTheme.colorScheme.tertiary,
+        checkedContentColor = MaterialTheme.colorScheme.onTertiary,
+      ),
+    ) {
+      Icon(
+        painterResource(if (running) R.drawable.ic_stop else R.drawable.ic_play),
+        contentDescription = null,
+        modifier = Modifier.size(32.dp),
+      )
+      Spacer(Modifier.width(12.dp))
+      Text(
+        if (running) "Put aligners in" else "Take aligners out",
+        style = MaterialTheme.typography.titleLargeEmphasized,
+        maxLines = 1,
+      )
+    }
+    ToggleButton(
+      checked = false,
+      onCheckedChange = { onAdd() },
+      modifier = Modifier.width(80.dp).fillMaxHeight(),
+      shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(
+        shape = RoundedCornerShape(topEnd = 48.dp, bottomEnd = 48.dp, topStart = 12.dp, bottomStart = 12.dp),
+        pressedShape = RoundedCornerShape(20.dp),
+      ),
+      colors = ToggleButtonDefaults.colors(
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+      ),
+    ) {
+      Icon(Icons.Filled.Add, contentDescription = "Log a removal you forgot to time", modifier = Modifier.size(28.dp))
+    }
+  }
+}
+
+/** Today at a glance, in expressive shapes: number of removals, longest one, days under the limit this week. */
+@Composable
+private fun StatTiles(today: List<Session>, all: List<Session>, now: Long, zone: ZoneId, limitMs: Long) {
+  val longest = today.maxOfOrNull { it.endOr(now) - it.start } ?: 0L
+  val day = DayMath.dayOf(now, zone)
+  // Only count days since tracking began, so a fresh install doesn't claim a perfect week.
+  val tracked = all.minOfOrNull { it.start }?.let { first ->
+    (java.time.temporal.ChronoUnit.DAYS.between(DayMath.dayOf(first, zone), day) + 1).coerceIn(1, 7)
+  } ?: 0L
+  val underLimit = (0L until tracked).count { DayMath.totalOn(day.minusDays(it), all, now, zone) < limitMs }
+  val c = MaterialTheme.colorScheme
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    StatTile("${today.size}", if (today.size == 1) "removal" else "removals", MaterialShapes.Cookie9Sided, c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f))
+    StatTile(if (longest > 0) formatDuration(longest) else "–", "longest", MaterialShapes.Clover4Leaf, c.tertiaryContainer, c.onTertiaryContainer, Modifier.weight(1f))
+    StatTile(if (tracked > 0) "$underLimit/$tracked" else "–", "days on track", MaterialShapes.SoftBurst, c.secondaryContainer, c.onSecondaryContainer, Modifier.weight(1f))
+  }
+}
+
+@Composable
+private fun StatTile(
+  value: String,
+  label: String,
+  shape: androidx.graphics.shapes.RoundedPolygon,
+  container: androidx.compose.ui.graphics.Color,
+  content: androidx.compose.ui.graphics.Color,
+  modifier: Modifier,
+) {
+  Box(
+    modifier.aspectRatio(1f).clip(shape.toShape()).background(container),
+    contentAlignment = Alignment.Center,
+  ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+      Text(value, style = MaterialTheme.typography.titleLargeEmphasized, color = content, maxLines = 1)
+      Text(label, style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1)
+    }
+  }
+}
+
+/** Empty state: a soft blob with the tooth, with two small shapes floating around it. */
+@Composable
+private fun EmptyState() {
+  val c = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(Modifier.size(140.dp)) {
+      Box(
+        Modifier.size(104.dp).align(Alignment.Center).clip(MaterialShapes.Cookie6Sided.toShape()).background(c.secondaryContainer),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(painterResource(R.drawable.ic_tooth), contentDescription = null, tint = c.onSecondaryContainer, modifier = Modifier.size(40.dp))
+      }
+      Box(Modifier.size(28.dp).align(Alignment.TopEnd).clip(MaterialShapes.SoftBurst.toShape()).background(c.tertiaryContainer))
+      Box(Modifier.size(18.dp).align(Alignment.BottomStart).clip(MaterialShapes.Sunny.toShape()).background(c.primaryContainer))
+    }
+    Text("All in so far today", style = MaterialTheme.typography.titleMediumEmphasized)
     Text(
-      if (running) "Put aligners in" else "Take aligners out",
-      style = MaterialTheme.typography.headlineSmallEmphasized,
+      "Tap Take aligners out when you remove them.",
+      style = MaterialTheme.typography.bodyMedium,
+      color = c.onSurfaceVariant,
     )
   }
 }
@@ -272,67 +368,34 @@ private fun SectionHeader(title: String, action: (@Composable () -> Unit)? = nul
   }
 }
 
+/** One removal, as an M3 Expressive segmented list item (corners tighten on press). */
 @Composable
-private fun AddButton(onClick: () -> Unit) {
-  FilledTonalIconButton(onClick = onClick, shapes = androidx.compose.material3.IconButtonDefaults.shapes()) {
-    Icon(Icons.Filled.Add, contentDescription = "Add a removal")
-  }
-}
-
-@Composable
-private fun EmptyRow(text: String) {
-  Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-    Text(
-      text,
-      Modifier.fillMaxWidth().padding(20.dp),
-      style = MaterialTheme.typography.bodyLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-  }
-}
-
-/** Segmented list: outer corners large, inner corners small, as in M3 Expressive lists. */
-private fun position(index: Int, count: Int): RoundedCornerShape {
-  val big = 24.dp
-  val small = 6.dp
-  return RoundedCornerShape(
-    topStart = if (index == 0) big else small,
-    topEnd = if (index == 0) big else small,
-    bottomStart = if (index == count - 1) big else small,
-    bottomEnd = if (index == count - 1) big else small,
-  )
-}
-
-@Composable
-private fun SessionRow(s: Session, now: Long, shape: RoundedCornerShape, onClick: () -> Unit) {
+private fun SessionRow(s: Session, now: Long, index: Int, count: Int, onClick: () -> Unit) {
   val running = s.end == null
-  Surface(onClick = onClick, shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
-    ListItem(
-      colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-      leadingContent = {
-        Box(
-          Modifier
-            .size(40.dp)
-            .clip(if (running) MaterialShapes.Cookie9Sided.toShape() else MaterialShapes.Circle.toShape())
-            .background(if (running) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            if (running) painterResource(R.drawable.ic_play) else painterResource(R.drawable.ic_tooth),
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = if (running) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-          )
-        }
-      },
-      headlineContent = { Text(if (running) "${clock(s.start)} – now" else "${clock(s.start)} – ${clock(s.end!!)}") },
-      trailingContent = {
-        Text(
-          formatDuration(s.endOr(now) - s.start),
-          style = MaterialTheme.typography.titleMedium,
+  val c = MaterialTheme.colorScheme
+  ListItem(
+    onClick = onClick,
+    shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    leadingContent = {
+      Box(
+        Modifier
+          .size(40.dp)
+          .clip(if (running) MaterialShapes.Cookie9Sided.toShape() else MaterialShapes.Circle.toShape())
+          .background(if (running) c.tertiaryContainer else c.secondaryContainer),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          painterResource(if (running) R.drawable.ic_play else R.drawable.ic_tooth),
+          contentDescription = null,
+          modifier = Modifier.size(20.dp),
+          tint = if (running) c.onTertiaryContainer else c.onSecondaryContainer,
         )
-      },
-    )
+      }
+    },
+    trailingContent = { Text(formatDuration(s.endOr(now) - s.start), style = MaterialTheme.typography.titleMedium) },
+  ) {
+    Text(if (s.end == null) "${clock(s.start)} – now" else "${clock(s.start)} – ${clock(s.end)}")
   }
 }
 
