@@ -10,7 +10,7 @@ An Android app that tracks how long your clear aligners are out of your mouth ea
 - A shareable PDF wear report for your orthodontist: patient name, worn time per day for 7, 14 or 30 days, a chart against the daily goal, and a summary. It never includes individual removals.
 - Material 3 Expressive design, using the colors from your wallpaper.
 
-All data stays on the device. The app has no network access and no accounts.
+All data stays on the device. The app has no internet permission, no accounts and no analytics. Details: [PRIVACY.md](PRIVACY.md).
 
 Requires Android 12 (API 31) or later. Live Updates need Android 16 or later.
 
@@ -36,9 +36,17 @@ Download the APK from the [latest release](https://github.com/kshatriya-abhay/al
 
 How releases are built, checked and published: [docs/development.md](docs/development.md). What changed in each: [CHANGELOG.md](CHANGELOG.md).
 
+## Contributing
+
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Disclaimer
 
 This is a personal project, not medical software. Follow your orthodontist's instructions for how long to wear your aligners. The app isn't affiliated with or endorsed by any aligner brand or manufacturer.
+
+## Credits
+
+Built with [AndroidX and Jetpack Compose](https://developer.android.com/jetpack/androidx), [Material Icons](https://github.com/google/material-design-icons), [Kotlin](https://github.com/JetBrains/kotlin), [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization), [Guava ListenableFuture](https://github.com/google/guava), [JetBrains Java Annotations](https://github.com/JetBrains/java-annotations) and [JSpecify](https://github.com/jspecify/jspecify), all under the Apache License 2.0. The app lists them, with both license texts, on its About page.
 
 ## License
 

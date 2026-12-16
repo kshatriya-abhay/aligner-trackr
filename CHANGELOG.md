@@ -10,3 +10,4 @@ The first release.
 - **Live Update** (Android 16 and later). While your aligners are out, a status bar chip counts down to the limit, and the lock screen shows your progress, with an "Aligners in" button.
 - **Today's removals.** Edit or delete one, or add one you forgot to time. A 7-day chart shows how the week went.
 - **Wear report.** Share a PDF for your orthodontist with the patient's name and the worn time per day for 7, 14 or 30 days. Individual removals are never included.
+- **About page.** The version, links to the source code and the privacy note, and the open-source licenses of the app and its libraries.

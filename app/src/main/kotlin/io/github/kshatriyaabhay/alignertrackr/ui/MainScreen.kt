@@ -76,7 +76,7 @@ import java.time.format.TextStyle
 import java.util.Date
 
 @Composable
-fun MainScreen() {
+fun MainScreen(onAbout: () -> Unit) {
   val context = LocalContext.current
   val store = remember { TrackerStore(context) }
   val state by remember { store.changes() }.collectAsStateWithLifecycle(store.read())
@@ -160,6 +160,7 @@ fun MainScreen() {
         LimitSetting(state.limitMinutes) { store.setLimitMinutes(it); Tracker.sync(context) }
         WidgetPrompt()
       }
+      aboutSection(onAbout)
     }
   }
 
