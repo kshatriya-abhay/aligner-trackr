@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Wear report.** A 7- or 14-day report now fits on one page; before, today's row could spill onto a second page by itself. Longer reports never leave a single row alone on their last page.
+
 ## 1.0
 
 The first release.

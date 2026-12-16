@@ -57,4 +57,17 @@ class ReportTest {
     assertNull(s.averageWornMs)
     assertEquals(0, s.fullDays)
   }
+
+  @Test
+  fun pagesFitOnOnePageWhenTheyCan() {
+    assertEquals(listOf(14), Report.pageSizes(14, first = 15, later = 30))
+    assertEquals(listOf(15), Report.pageSizes(15, first = 15, later = 30))
+  }
+
+  @Test
+  fun pagesNeverLeaveOneRowAlone() {
+    assertEquals(listOf(14, 2), Report.pageSizes(16, first = 15, later = 30))
+    assertEquals(listOf(15, 15), Report.pageSizes(30, first = 15, later = 30))
+    assertEquals(listOf(15, 30, 29, 2), Report.pageSizes(76, first = 15, later = 30))
+  }
 }

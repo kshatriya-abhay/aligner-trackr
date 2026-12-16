@@ -54,4 +54,26 @@ object Report {
       generatedOn = today,
     )
   }
+
+  /**
+   * How many of [rows] table rows go on each page, when the first page has room for [first] and
+   * later ones for [later]. Never leaves a single row alone on the last page: one more moves over
+   * with it.
+   */
+  fun pageSizes(rows: Int, first: Int, later: Int): List<Int> {
+    require(first >= 2 && later >= 2)
+    if (rows <= first) return listOf(rows)
+    val sizes = mutableListOf(first)
+    var left = rows - first
+    while (left > 0) {
+      val take = minOf(left, later)
+      sizes += take
+      left -= take
+    }
+    if (sizes.last() == 1) {
+      sizes[sizes.lastIndex - 1] -= 1
+      sizes[sizes.lastIndex] += 1
+    }
+    return sizes
+  }
 }

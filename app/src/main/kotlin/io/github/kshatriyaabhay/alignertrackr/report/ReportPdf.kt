@@ -152,16 +152,26 @@ object ReportPdf {
       y += ROW - 6f
     }
     tableHeader()
+    // Rows that fit above the footer, here and on a fresh page (which starts with the header).
+    val lastRowY = H - 50f
+    val fitsHere = ((lastRowY - y) / ROW).toInt() + 1
+    val fitsLater = ((lastRowY - (M + 10f + ROW + 2f)) / ROW).toInt() + 1
+    val sizes = Report.pageSizes(s.days.size, fitsHere, fitsLater)
+    var onPage = 0
+    var pageIndex = 0
     s.days.forEach { d ->
-      if (y > H - M - 30f) {
+      if (onPage == sizes[pageIndex]) {
         footer(c, s, pageNo)
         doc.finishPage(page)
         pageNo++
+        pageIndex++
+        onPage = 0
         page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageNo).create())
         c = page.canvas
         y = M + 10f
         tableHeader()
       }
+      onPage++
       c.drawText(d.date.format(dayFmt), M, y, paint(11f))
       c.drawText(formatDuration(d.wornMs), W - M - 120f, y, paint(11f, ink, bold = true, align = Paint.Align.RIGHT))
       val (status, color) = when (d.metGoal) {
