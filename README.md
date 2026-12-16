@@ -2,6 +2,16 @@
 
 An Android app that tracks how long your clear aligners are out of your mouth each day.
 
+<p>
+  <img src="docs/screenshots/main.png" width="250" alt="The timer while the aligners are out: 50 minutes out today, 1 hour 9 minutes left of the 2-hour limit">
+  <img src="docs/screenshots/week.png" width="250" alt="Today's removals, the last 7 days as a bar chart with one day over the limit in red, and the daily limit setting">
+  <img src="docs/screenshots/widget.png" width="250" alt="The home screen widget showing the aligners out, the running total, time left and a Put in button">
+</p>
+
+<p>
+  <img src="docs/screenshots/report.png" width="500" alt="A 14-day PDF wear report for a sample patient: daily goal, average worn time, days the goal was met, a chart and a table of worn time per day">
+</p>
+
 - A running total of out-of-tray time that resets at local midnight. A removal that crosses midnight is split between the two days.
 - A daily limit (2 hours by default, adjustable in 15-minute steps), with an alert when you reach it.
 - A home screen widget that starts and stops the timer, with a live total and time left (or time over).
