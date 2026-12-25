@@ -5,6 +5,7 @@
 - **Welcome screen.** Begin your aligner journey, or get familiar with the app first: everything works, and a Begin tracking button starts fresh when you're ready (it clears what you logged while exploring). Installs updated from 1.0 see it too, and keep their removals when they begin.
 - **Start date.** Tell the app when you started wearing aligners: today, an earlier day, or a future one. Change it any time under Your aligners. Stats and reports count from that day, or from when the app began tracking if that's later.
 - **Put-back alarm.** Rings a set time after you take your aligners out (30 minutes unless you change it), as a real alarm that keeps ringing until you tap Aligners in or 10 more mins. On by default and set up on the welcome screen; set or cancel one for a single removal from the timer card.
+- **Feature hints.** A few one-time tips, shown one at a time next to the feature they're about, and gone once you tap Got it or use the feature. Installs updated from 1.0 also get a short What's new.
 - **A limit over 2 hours** shows a reminder to check with your dentist, which you can dismiss.
 - **Last 7 days** leaves out days before tracking began.
 - **Wear report shows time out.** Each day's total time out, against your daily limit (2 hours by default) instead of worn time against a goal. The report also says when the aligners started and when tracking began.

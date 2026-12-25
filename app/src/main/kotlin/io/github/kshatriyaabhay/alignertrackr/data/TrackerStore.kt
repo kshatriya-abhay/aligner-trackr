@@ -55,6 +55,8 @@ class TrackerStore(context: Context) {
       .putString(KEY_MODE, Mode.TRACKING.name)
       .putLong(KEY_BEGUN, begun.toEpochDay())
       .putLong(KEY_JOURNEY_SINCE, journeySince.toEpochDay())
+    // Removals kept from 1.0 (only 1.0 had removals before the welcome screen): an update.
+    if (keepRecords && firstLoggedDay(zone) != null) edit.putBoolean(KEY_UPDATED_FROM_ONE, true)
     if (!keepRecords) edit.remove(KEY_SESSIONS).remove(KEY_RUNNING).remove(KEY_LIVE_DISMISSED).remove(KEY_ALARM_AT)
     edit.commit()
   }
@@ -143,6 +145,18 @@ class TrackerStore(context: Context) {
     edit.commit()
   }
 
+  /** One-time feature hints already shown and dismissed, or made moot by using the feature. */
+  fun hintsSeen(): Set<String> = (prefs.getString(KEY_HINTS_SEEN, "") ?: "").split(',').filter { it.isNotEmpty() }.toSet()
+
+  @Synchronized
+  fun markHintSeen(hint: String) {
+    val seen = hintsSeen()
+    if (hint !in seen) prefs.edit().putString(KEY_HINTS_SEEN, (seen + hint).joinToString(",")).commit()
+  }
+
+  /** Set when an install updated from 1.0 begins tracking with the removals it had: it gets a What's new hint. */
+  fun updatedFromOne(): Boolean = prefs.getBoolean(KEY_UPDATED_FROM_ONE, false)
+
   /** Whether the "check with your dentist" note for a limit over 2 hours was dismissed. */
   fun limitWarningDismissed(): Boolean = prefs.getBoolean(KEY_LIMIT_WARNING_DISMISSED, false)
 
@@ -174,6 +188,8 @@ class TrackerStore(context: Context) {
     private const val KEY_MODE = "mode"
     private const val KEY_BEGUN = "begun_on"
     private const val KEY_ALARM_ON = "alarm_on"
+    private const val KEY_HINTS_SEEN = "hints_seen"
+    private const val KEY_UPDATED_FROM_ONE = "updated_from_1_0"
     private const val KEY_LIMIT_WARNING_DISMISSED = "limit_warning_dismissed"
     private const val KEY_ALARM_MINUTES = "alarm_minutes"
     private const val KEY_ALARM_AT = "alarm_at"

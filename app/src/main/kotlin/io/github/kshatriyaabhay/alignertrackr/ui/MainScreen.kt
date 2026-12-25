@@ -67,7 +67,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kshatriyaabhay.alignertrackr.R
 import io.github.kshatriyaabhay.alignertrackr.Tracker
 import io.github.kshatriyaabhay.alignertrackr.data.DayMath
+import io.github.kshatriyaabhay.alignertrackr.data.Hint
 import io.github.kshatriyaabhay.alignertrackr.data.Mode
+import io.github.kshatriyaabhay.alignertrackr.data.nextHint
 import io.github.kshatriyaabhay.alignertrackr.data.Session
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerState
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
@@ -103,6 +105,22 @@ fun MainScreen(onAbout: () -> Unit) {
   var adding by remember { mutableStateOf(false) }
   var sharing by remember { mutableStateOf(false) }
 
+  // One-time feature hints: at most one, in place, and only once onboarding is done.
+  val hints = rememberHintState(store::hintsSeen, store::markHintSeen)
+  val hint = if (hints.restingUntilNextVisit || state.mode == Mode.WELCOME) null else nextHint(
+    seen = hints.seenNow,
+    updatedFromOne = remember(state.mode) { store.updatedFromOne() },
+    hasRemovalToday = todaySessions.any { it.end != null },
+    hasFullDay = state.trackingSince?.isBefore(today) == true,
+  )
+  @Composable
+  fun HintFor(h: Hint, modifier: Modifier = Modifier) {
+    // Kept in composition so dismissing animates out.
+    var shown by remember { mutableStateOf<Hint?>(null) }
+    if (hint == h) shown = h
+    shown?.let { HintCard(it, visible = hint == h, onDismiss = { hints.dismiss(it) }, modifier = modifier) }
+  }
+
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   Scaffold(
     modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -115,7 +133,10 @@ fun MainScreen(onAbout: () -> Unit) {
             val since = state.trackingSince
             if (since != null && since.isAfter(today)) {
               android.widget.Toast.makeText(context, "Reports start on ${since.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))}", android.widget.Toast.LENGTH_SHORT).show()
-            } else sharing = true
+            } else {
+              hints.used(Hint.SHARE_REPORT)
+              sharing = true
+            }
           }, shapes = androidx.compose.material3.IconButtonDefaults.shapes()) {
             Icon(Icons.Filled.Share, contentDescription = "Share wear report")
           }
@@ -153,6 +174,7 @@ fun MainScreen(onAbout: () -> Unit) {
           Spacer(Modifier.height(12.dp))
         }
       }
+      item { HintFor(Hint.WHATS_NEW, Modifier.padding(bottom = 8.dp)) }
       item {
         // Hero card: big top corners, bigger bottom corners, so it reads as one object.
         Surface(
@@ -162,27 +184,30 @@ fun MainScreen(onAbout: () -> Unit) {
           Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
             TimerHero(state, total, now)
             Spacer(Modifier.height(20.dp))
-            TimerControls(state.isRunning, onToggle = { Tracker.toggle(context) }, onAdd = { adding = true })
+            TimerControls(state.isRunning, onToggle = { Tracker.toggle(context) }, onAdd = { hints.used(Hint.ADD_MISSED); adding = true })
             if (state.isRunning) {
               PutBackAlarmRow(state.alarmAt, state.alarmMinutes, now) { at -> store.setAlarmAt(at); Tracker.sync(context) }
             }
           }
         }
+        HintFor(Hint.ADD_MISSED, Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
         StatTiles(todaySessions, all, now, zone, state.limitMs, state.trackingSince)
         Spacer(Modifier.height(28.dp))
       }
 
       item { SectionHeader("Today") }
+      item { HintFor(Hint.EDIT_ROW, Modifier.padding(bottom = 8.dp)) }
       if (todaySessions.isEmpty()) {
         item { EmptyState() }
       }
       itemsIndexed(todaySessions, key = { _, s -> s.start }) { i, s ->
-        SessionRow(s, now, i, todaySessions.size) { editing = s }
+        SessionRow(s, now, i, todaySessions.size) { hints.used(Hint.EDIT_ROW); editing = s }
       }
 
       item {
         Spacer(Modifier.height(24.dp))
+        HintFor(Hint.SHARE_REPORT, Modifier.padding(bottom = 16.dp))
         SectionHeader("Last 7 days")
         WeekChart(all, now, zone, state.limitMs, state.trackingSince)
         Spacer(Modifier.height(24.dp))
