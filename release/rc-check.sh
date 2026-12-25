@@ -6,9 +6,10 @@
 #
 # Two runs on the emulator, each ending with the app alive and no crash in the crash buffer:
 #   upgrade: the last published release, with a removal logged through its own screen, then this APK
-#            installed over it (install -r): the removal must still be there. Skipped (and recorded
-#            as such) while there's no earlier release.
-#   fresh:   this APK alone: cold start, take aligners out and put them in (the timer and its
+#            installed over it (install -r): past the welcome screen, which must offer to keep it,
+#            the removal must still be there. Skipped (and recorded as such) while there's no
+#            earlier release.
+#   fresh:   this APK alone: cold start, begin the journey on the welcome screen, take aligners out and put them in (the timer and its
 #            notification), share a report (the PDF and the share sheet), then cold-started again.
 # Every launchable activity is started too.
 #
@@ -121,7 +122,14 @@ cold() { # cold start, wait, and check the app survived
   a shell am start -W -n "$PKG/.MainActivity" >/dev/null
   sleep 4
   alive || { echo "The app isn't running 4 s after a cold start"; return 1; }
-  ui wait "Take aligners out" || ui wait "Put aligners in" || { echo "No main screen after a cold start"; return 1; }
+  ui wait "Take aligners out" || ui wait "Put aligners in" || ui wait "Begin aligner journey" || { echo "No main or welcome screen after a cold start"; return 1; }
+}
+onboard() { # on the welcome screen (fresh install, or updated from 1.0): begin the journey today
+  ui has "Begin aligner journey" || return 0
+  ui tap "Begin aligner journey" || { echo "No Begin aligner journey button"; return 1; }
+  ui wait "Begin tracking" || { echo "No start date dialog"; return 1; }
+  ui tap "Begin tracking" || { echo "No Begin tracking button"; return 1; }
+  ui wait "Take aligners out" || { echo "No main screen after beginning"; return 1; }
 }
 launch_all() { # every launchable activity of the RC
   local act
@@ -172,6 +180,10 @@ upgrade() {
   a install -r "$RC_APK" >/dev/null || { echo "install -r failed"; return 1; }
   launch_all || return 1
   cold || return 1
+  if ui has "Begin aligner journey"; then
+    ui has "The removals you've logged" || { echo "The welcome screen doesn't offer to keep the removals logged with $FROM_TAG"; return 1; }
+    onboard || return 1
+  fi
   ui has "removal" || { echo "The removal logged with $FROM_TAG is gone after the upgrade"; return 1; }
   echo "from $FROM_TAG, its removal kept"
 }
@@ -180,6 +192,7 @@ fresh() {
   a install "$RC_APK" >/dev/null || { echo "Couldn't install"; return 1; }
   a shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
   cold || return 1
+  onboard || return 1
   launch_all || return 1
   removal || return 1
   report || return 1

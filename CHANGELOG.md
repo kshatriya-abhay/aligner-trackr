@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Welcome screen.** Begin your aligner journey, or get familiar with the app first: everything works, and a Begin tracking button starts fresh when you're ready (it clears what you logged while exploring). Installs updated from 1.0 see it too, and keep their removals when they begin.
+- **Start date.** Tell the app when you started wearing aligners: today, an earlier day, or a future one. Change it any time under Your aligners. Stats and reports count from that day, or from when the app began tracking if that's later.
+- **Wear report shows time out.** Each day's total time out, against your daily limit (2 hours by default) instead of worn time against a goal. The report also says when the aligners started and when tracking began.
 - **Wear report.** A 7- or 14-day report now fits on one page; before, today's row could spill onto a second page by itself. Longer reports never leave a single row alone on their last page.
 
 ## 1.0

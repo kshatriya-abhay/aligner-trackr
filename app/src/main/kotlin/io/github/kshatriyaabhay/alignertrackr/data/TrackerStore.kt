@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Stores sessions in SharedPreferences. Synchronous on purpose: the widget and notification
@@ -14,11 +16,53 @@ class TrackerStore(context: Context) {
   private val prefs: SharedPreferences =
     context.applicationContext.getSharedPreferences("tracker", Context.MODE_PRIVATE)
 
-  fun read(): TrackerState = TrackerState(
-    sessions = decode(prefs.getString(KEY_SESSIONS, "") ?: ""),
-    runningSince = prefs.getLong(KEY_RUNNING, 0L).takeIf { it > 0 },
-    limitMinutes = prefs.getInt(KEY_LIMIT, DEFAULT_LIMIT_MINUTES),
-  )
+  fun read(): TrackerState {
+    val begun = day(KEY_BEGUN)
+    val journey = day(KEY_JOURNEY_SINCE)
+    return TrackerState(
+      sessions = decode(prefs.getString(KEY_SESSIONS, "") ?: ""),
+      runningSince = prefs.getLong(KEY_RUNNING, 0L).takeIf { it > 0 },
+      limitMinutes = prefs.getInt(KEY_LIMIT, DEFAULT_LIMIT_MINUTES),
+      // Unset on a fresh install and on one updated from 1.0: both see the welcome screen.
+      mode = prefs.getString(KEY_MODE, null)?.let { runCatching { Mode.valueOf(it) }.getOrNull() } ?: Mode.WELCOME,
+      trackingSince = trackingSince(begun, journey),
+      journeySince = journey,
+      begunOn = begun,
+    )
+  }
+
+  private fun day(key: String): LocalDate? =
+    prefs.getLong(key, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }?.let(LocalDate::ofEpochDay)
+
+  /** Try the app out: everything works, and nothing counts until [beginTracking]. */
+  fun explore() {
+    prefs.edit().putString(KEY_MODE, Mode.EXPLORE.name).commit()
+  }
+
+  /**
+   * Start tracking for real, with aligners worn from [journeySince] (past, today or future). With
+   * [keepRecords] (an install updated from 1.0, choosing on the welcome screen) the removals logged
+   * so far stay and the app counts as tracking from the first of them; otherwise they're cleared
+   * and it tracks from [today].
+   */
+  @Synchronized
+  fun beginTracking(journeySince: LocalDate, today: LocalDate, zone: ZoneId, keepRecords: Boolean) {
+    val begun = (if (keepRecords) firstLoggedDay(zone) else null)?.coerceAtMost(today) ?: today
+    val edit = prefs.edit()
+      .putString(KEY_MODE, Mode.TRACKING.name)
+      .putLong(KEY_BEGUN, begun.toEpochDay())
+      .putLong(KEY_JOURNEY_SINCE, journeySince.toEpochDay())
+    if (!keepRecords) edit.remove(KEY_SESSIONS).remove(KEY_RUNNING).remove(KEY_LIVE_DISMISSED)
+    edit.commit()
+  }
+
+  /** Change when the aligners started (or will). Logged removals are untouched. */
+  fun setJourneySince(day: LocalDate) {
+    prefs.edit().putLong(KEY_JOURNEY_SINCE, day.toEpochDay()).commit()
+  }
+
+  /** The day of the earliest removal logged so far, or null if there are none. */
+  fun firstLoggedDay(zone: ZoneId): LocalDate? = read().allSessions().minOfOrNull { it.start }?.let { DayMath.dayOf(it, zone) }
 
   @Synchronized
   fun start(now: Long) {
@@ -94,6 +138,16 @@ class TrackerStore(context: Context) {
     private const val KEY_LIMIT = "limit_minutes"
     private const val KEY_LIVE_DISMISSED = "live_dismissed_for"
     private const val KEY_PATIENT = "patient_name"
+    private const val KEY_MODE = "mode"
+    private const val KEY_BEGUN = "begun_on"
+    private const val KEY_JOURNEY_SINCE = "journey_since"
+
+    /**
+     * The first day that counts: the journey's start, but never before the app began tracking, as
+     * earlier days weren't recorded. A future journey start counts from that day.
+     */
+    fun trackingSince(begunOn: LocalDate?, journeySince: LocalDate?): LocalDate? =
+      if (begunOn == null) null else maxOf(begunOn, journeySince ?: begunOn)
 
     fun encode(list: List<Session>): String = list.joinToString(";") { "${it.start}-${it.end}" }
 

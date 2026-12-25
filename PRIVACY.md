@@ -9,6 +9,7 @@ In the app's private storage, which other apps can't read:
 - the start and end time of each removal, for the last 60 days;
 - your daily limit;
 - the patient name you last entered for a wear report;
+- the day you started (or will start) wearing aligners, and the day the app began tracking;
 - whether the timer is running, and whether you dismissed its Live Update.
 
 Uninstalling the app deletes all of it.
@@ -19,7 +20,7 @@ If Android backup is on for your phone, Android includes this data in your devic
 
 ## Wear reports
 
-A report is made only when you tap **Share PDF**. It holds the patient name you entered and the worn time per day for the period you chose, never individual removals. Android's share sheet then sends it to the app you pick, such as email or a messaging app; from there, that app's privacy policy applies. The app keeps the latest copy in its cache, which only it can read, and Android clears it when space runs low.
+A report is made only when you tap **Share PDF**. It holds the patient name you entered, when the aligners started and when tracking began, and the total time out per day for the period you chose, never individual removals. Android's share sheet then sends it to the app you pick, such as email or a messaging app; from there, that app's privacy policy applies. The app keeps the latest copy in its cache, which only it can read, and Android clears it when space runs low.
 
 ## Links
 

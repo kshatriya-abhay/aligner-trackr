@@ -9,10 +9,20 @@ data class Session(val start: Long, val end: Long?) {
   fun endOr(now: Long): Long = end ?: now
 }
 
+/** Where the user is in onboarding: not chosen yet, trying the app out, or tracking for real. */
+enum class Mode { WELCOME, EXPLORE, TRACKING }
+
 data class TrackerState(
   val sessions: List<Session>, // completed sessions, oldest first
   val runningSince: Long?,
   val limitMinutes: Int,
+  val mode: Mode = Mode.TRACKING,
+  /** The first day that counts, in stats and reports: see TrackerStore.trackingSince. Null until tracking. */
+  val trackingSince: LocalDate? = null,
+  /** When the user started (or will start) wearing aligners. Null until tracking. */
+  val journeySince: LocalDate? = null,
+  /** The day the app began tracking for real; nothing before it was recorded. Null until tracking. */
+  val begunOn: LocalDate? = null,
 ) {
   val isRunning: Boolean get() = runningSince != null
   val limitMs: Long get() = limitMinutes * 60_000L

@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kshatriyaabhay.alignertrackr.R
 import io.github.kshatriyaabhay.alignertrackr.Tracker
 import io.github.kshatriyaabhay.alignertrackr.data.DayMath
+import io.github.kshatriyaabhay.alignertrackr.data.Mode
 import io.github.kshatriyaabhay.alignertrackr.data.Session
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerState
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
@@ -108,7 +109,12 @@ fun MainScreen(onAbout: () -> Unit) {
         title = { Text("Aligner Trackr") },
         subtitle = { Text(today.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM"))) },
         actions = {
-          androidx.compose.material3.IconButton(onClick = { sharing = true }, shapes = androidx.compose.material3.IconButtonDefaults.shapes()) {
+          androidx.compose.material3.IconButton(onClick = {
+            val since = state.trackingSince
+            if (since != null && since.isAfter(today)) {
+              android.widget.Toast.makeText(context, "Reports start on ${since.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))}", android.widget.Toast.LENGTH_SHORT).show()
+            } else sharing = true
+          }, shapes = androidx.compose.material3.IconButtonDefaults.shapes()) {
             Icon(Icons.Filled.Share, contentDescription = "Share wear report")
           }
         },
@@ -126,6 +132,22 @@ fun MainScreen(onAbout: () -> Unit) {
       ),
       verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+      if (state.mode == Mode.EXPLORE) {
+        item {
+          ExploreBanner(today) { journeySince ->
+            store.beginTracking(journeySince, DayMath.dayOf(System.currentTimeMillis(), zone), zone, keepRecords = false)
+            Tracker.sync(context)
+          }
+          Spacer(Modifier.height(12.dp))
+        }
+      }
+      val start = state.trackingSince
+      if (state.mode == Mode.TRACKING && start != null && start.isAfter(today)) {
+        item {
+          UpcomingBanner(start, today)
+          Spacer(Modifier.height(12.dp))
+        }
+      }
       item {
         // Hero card: big top corners, bigger bottom corners, so it reads as one object.
         Surface(
@@ -139,7 +161,7 @@ fun MainScreen(onAbout: () -> Unit) {
           }
         }
         Spacer(Modifier.height(12.dp))
-        StatTiles(todaySessions, all, now, zone, state.limitMs)
+        StatTiles(todaySessions, all, now, zone, state.limitMs, state.trackingSince)
         Spacer(Modifier.height(28.dp))
       }
 
@@ -158,6 +180,13 @@ fun MainScreen(onAbout: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         SectionHeader("Daily limit")
         LimitSetting(state.limitMinutes) { store.setLimitMinutes(it); Tracker.sync(context) }
+        val journey = state.journeySince
+        val begun = state.begunOn
+        if (state.mode == Mode.TRACKING && journey != null && begun != null) {
+          Spacer(Modifier.height(24.dp))
+          SectionHeader("Your aligners")
+          JourneyRow(journey, today, begun) { store.setJourneySince(it) }
+        }
         WidgetPrompt()
       }
       aboutSection(onAbout)
@@ -180,7 +209,7 @@ fun MainScreen(onAbout: () -> Unit) {
       onShare = { name, days ->
         store.setPatientName(name)
         sharing = false
-        val summary = io.github.kshatriyaabhay.alignertrackr.data.Report.summarize(name, all, state.limitMs, System.currentTimeMillis(), zone, days)
+        val summary = io.github.kshatriyaabhay.alignertrackr.data.Report.summarize(name, all, state.limitMs, System.currentTimeMillis(), zone, days, state.trackingSince, state.journeySince)
         io.github.kshatriyaabhay.alignertrackr.report.ReportPdf.share(context, summary)
       },
     )
@@ -311,13 +340,13 @@ private fun TimerControls(running: Boolean, onToggle: () -> Unit, onAdd: () -> U
 
 /** Today at a glance, in expressive shapes: number of removals, longest one, days under the limit this week. */
 @Composable
-private fun StatTiles(today: List<Session>, all: List<Session>, now: Long, zone: ZoneId, limitMs: Long) {
+private fun StatTiles(today: List<Session>, all: List<Session>, now: Long, zone: ZoneId, limitMs: Long, trackingSince: LocalDate?) {
   val longest = today.maxOfOrNull { it.endOr(now) - it.start } ?: 0L
   val day = DayMath.dayOf(now, zone)
-  // Only count days since tracking began, so a fresh install doesn't claim a perfect week.
-  val tracked = all.minOfOrNull { it.start }?.let { first ->
-    (java.time.temporal.ChronoUnit.DAYS.between(DayMath.dayOf(first, zone), day) + 1).coerceIn(1, 7)
-  } ?: 0L
+  // Only count days since tracking began, so a fresh start doesn't claim a perfect week. While
+  // exploring there's no tracking start: count from the first removal.
+  val first = trackingSince ?: all.minOfOrNull { it.start }?.let { DayMath.dayOf(it, zone) }
+  val tracked = first?.let { (java.time.temporal.ChronoUnit.DAYS.between(it, day) + 1).coerceIn(0, 7) } ?: 0L
   val underLimit = (0L until tracked).count { DayMath.totalOn(day.minusDays(it), all, now, zone) < limitMs }
   val c = MaterialTheme.colorScheme
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -496,6 +525,31 @@ private fun LimitSetting(minutes: Int, onChange: (Int) -> Unit) {
         shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
       ) { Icon(Icons.Filled.Add, contentDescription = "Raise limit by 15 minutes") }
     }
+  }
+}
+
+/** When the aligners started (or will), and which day of the journey it is. Tap to change it. */
+@Composable
+private fun JourneyRow(journey: LocalDate, today: LocalDate, begunOn: LocalDate, onChange: (LocalDate) -> Unit) {
+  var editing by remember { mutableStateOf(false) }
+  val fmt = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+  val days = java.time.temporal.ChronoUnit.DAYS.between(journey, today)
+  ListItem(
+    onClick = { editing = true },
+    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    supportingContent = { Text(if (days >= 0) "Day ${days + 1} · tap to change" else "Starts in ${-days} ${if (days == -1L) "day" else "days"} · tap to change") },
+  ) { Text(if (days >= 0) "Started on ${journey.format(fmt)}" else "Starting on ${journey.format(fmt)}") }
+  if (editing) {
+    StartDateDialog(
+      begunOn = begunOn,
+      clearsRecords = false,
+      initial = journey,
+      title = "Change start date",
+      confirmLabel = "Save",
+      onDismiss = { editing = false },
+      onConfirm = { onChange(it); editing = false },
+    )
   }
 }
 
