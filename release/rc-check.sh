@@ -179,6 +179,7 @@ upgrade() {
   a install "$FROM_APK" >/dev/null || { echo "Couldn't install $FROM_TAG"; return 1; }
   a shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
   cold || return 1
+  onboard || return 1 # releases from 1.1 on open on the welcome screen
   removal || return 1
   a install -r "$RC_APK" >/dev/null || { echo "install -r failed"; return 1; }
   launch_all || return 1
