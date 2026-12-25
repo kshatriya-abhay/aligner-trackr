@@ -8,6 +8,7 @@
 - **Feature hints.** A few one-time tips, shown one at a time next to the feature they're about, and gone once you tap Got it or use the feature. Installs updated from 1.0 also get a short What's new.
 - **A limit over 2 hours** shows a reminder to check with your dentist, which you can dismiss.
 - **Detailed stats** replace the 7-day chart: the last 7, 14 or 30 days with the average time out, days within the limit, a chart and each day's total. It's a preview of the wear report, which you can share from there. Days before tracking began are left out.
+- **Send feedback**, above About, explains that the app sends nothing anywhere and opens a new GitHub issue for your feedback.
 - **Less clutter.** No date under the title, no longest-removal tile, and shorter text throughout.
 - **Wear report shows time out.** Each day's total time out, against your daily limit (2 hours by default) instead of worn time against a goal. The report also says when the aligners started and when tracking began.
 - **Wear report.** A 7- or 14-day report now fits on one page; before, today's row could spill onto a second page by itself. Longer reports never leave a single row alone on their last page.

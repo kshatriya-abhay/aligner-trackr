@@ -25,6 +25,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +37,7 @@ import io.github.kshatriyaabhay.alignertrackr.R
 
 const val SOURCE_URL = "https://github.com/kshatriya-abhay/aligner-trackr"
 const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
+const val NEW_ISSUE_URL = "$SOURCE_URL/issues/new"
 
 /**
  * What the APK ships and under which license. The app is MIT; every library on the release
@@ -63,12 +67,38 @@ object Licenses {
 fun LazyListScope.aboutSection(onAbout: () -> Unit) {
   item {
     Spacer(Modifier.height(24.dp))
+    var feedback by remember { mutableStateOf(false) }
+    ListItem(
+      onClick = { feedback = true },
+      shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+      colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) { Text("Send feedback") }
+    if (feedback) FeedbackDialog { feedback = false }
+  }
+  item {
     ListItem(
       onClick = onAbout,
-      shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+      shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
       colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) { Text("About") }
   }
+}
+
+/** The app sends nothing anywhere, so feedback goes through a GitHub issue. */
+@Composable
+private fun FeedbackDialog(onDismiss: () -> Unit) {
+  val uris = LocalUriHandler.current
+  androidx.compose.material3.AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Send feedback") },
+    text = {
+      Text("Aligner Trackr is private: it never sends anything off your phone. To share feedback with the developer, open an issue on the app's GitHub page.")
+    },
+    confirmButton = {
+      androidx.compose.material3.TextButton(onClick = { onDismiss(); uris.openUri(NEW_ISSUE_URL) }) { Text("Open an issue") }
+    },
+    dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+  )
 }
 
 @Composable
