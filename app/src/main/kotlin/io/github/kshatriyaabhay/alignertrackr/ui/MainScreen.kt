@@ -103,7 +103,6 @@ fun MainScreen(onAbout: () -> Unit, onStats: () -> Unit) {
 
   var editing by remember { mutableStateOf<Session?>(null) }
   var adding by remember { mutableStateOf(false) }
-  var sharing by remember { mutableStateOf(false) }
 
   // One-time feature hints: at most one, in place, and only once onboarding is done.
   val hints = rememberHintState(store::hintsSeen, store::markHintSeen)
@@ -127,19 +126,6 @@ fun MainScreen(onAbout: () -> Unit, onStats: () -> Unit) {
     topBar = {
       LargeFlexibleTopAppBar(
         title = { Text("Aligner Trackr") },
-        actions = {
-          androidx.compose.material3.IconButton(onClick = {
-            val since = state.trackingSince
-            if (since != null && since.isAfter(today)) {
-              android.widget.Toast.makeText(context, "Reports start on ${since.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))}", android.widget.Toast.LENGTH_SHORT).show()
-            } else {
-              hints.used(Hint.SHARE_REPORT)
-              sharing = true
-            }
-          }, shapes = androidx.compose.material3.IconButtonDefaults.shapes()) {
-            Icon(Icons.Filled.Share, contentDescription = "Share wear report")
-          }
-        },
         scrollBehavior = scroll,
       )
     },
@@ -207,7 +193,7 @@ fun MainScreen(onAbout: () -> Unit, onStats: () -> Unit) {
       item {
         Spacer(Modifier.height(24.dp))
         HintFor(Hint.SHARE_REPORT, Modifier.padding(bottom = 16.dp))
-        StatsButton(onStats)
+        StatsButton { hints.used(Hint.SHARE_REPORT); onStats() }
         Spacer(Modifier.height(24.dp))
         SectionHeader("Daily limit")
         var warningDismissed by remember { mutableStateOf(store.limitWarningDismissed()) }
@@ -244,18 +230,6 @@ fun MainScreen(onAbout: () -> Unit, onStats: () -> Unit) {
       onDismiss = { editing = null },
       onSave = { new -> store.replace(s, new); Tracker.sync(context); editing = null },
       onDelete = { store.replace(s, null); Tracker.sync(context); editing = null },
-    )
-  }
-  if (sharing) {
-    ShareDialog(
-      initialName = remember { store.patientName() },
-      onDismiss = { sharing = false },
-      onShare = { name, days ->
-        store.setPatientName(name)
-        sharing = false
-        val summary = io.github.kshatriyaabhay.alignertrackr.data.Report.summarize(name, all, state.limitMs, System.currentTimeMillis(), zone, days, state.trackingSince, state.journeySince)
-        io.github.kshatriyaabhay.alignertrackr.report.ReportPdf.share(context, summary)
-      },
     )
   }
   if (adding) {

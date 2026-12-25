@@ -112,9 +112,6 @@ fun StatsScreen(onBack: () -> Unit) {
       TopAppBar(
         title = { Text("Stats") },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
-        actions = {
-          if (!upcoming) IconButton(onClick = { sharing = true }) { Icon(Icons.Filled.Share, contentDescription = "Share wear report") }
-        },
       )
     },
   ) { padding ->

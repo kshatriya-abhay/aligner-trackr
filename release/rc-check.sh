@@ -152,7 +152,8 @@ removal() { # take aligners out and put them back in, through the main screen
   ! notified || { echo "The notification stayed after the aligners went back in"; return 1; }
 }
 report() { # share a PDF report: the dialog, the PDF and the share sheet
-  ui tap "Share wear report" || { echo "No share button"; return 1; }
+  ui tap "Detailed stats" || { echo "No Detailed stats button"; return 1; }
+  ui tap "Share as PDF" || { echo "No Share as PDF button"; return 1; }
   ui wait "Patient name" || { echo "No share dialog"; return 1; }
   ui tap "Patient name" || true
   ui type "RC Check" || { echo "Couldn't type the patient name"; return 1; }

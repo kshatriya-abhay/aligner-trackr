@@ -9,7 +9,7 @@ enum class Hint(val text: String) {
   WHATS_NEW("New: a put-back alarm, your start date, and detailed stats."),
   ADD_MISSED("Forgot to time one? Tap + to add it."),
   EDIT_ROW("Tap a removal to edit or delete it."),
-  SHARE_REPORT("Share a wear report with your orthodontist from the top bar."),
+  SHARE_REPORT("Share a wear report with your orthodontist from Detailed stats."),
 }
 
 /** Which hint to show now, if any: the first one that applies and hasn't been seen. */
