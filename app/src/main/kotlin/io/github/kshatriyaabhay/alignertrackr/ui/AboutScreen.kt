@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,10 +35,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import io.github.kshatriyaabhay.alignertrackr.R
+import io.github.kshatriyaabhay.alignertrackr.data.Feedback
 
 const val SOURCE_URL = "https://github.com/kshatriya-abhay/aligner-trackr"
 const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
-const val NEW_ISSUE_URL = "$SOURCE_URL/issues/new"
 
 /**
  * What the APK ships and under which license. The app is MIT; every library on the release
@@ -84,20 +85,61 @@ fun LazyListScope.aboutSection(onAbout: () -> Unit) {
   }
 }
 
-/** The app sends nothing anywhere, so feedback goes through a GitHub issue. */
+/**
+ * The app sends nothing anywhere, so feedback goes through a GitHub issue, opened with its text
+ * filled in. A bug report adds the app and phone details shown here, which help with most bugs.
+ */
 @Composable
 private fun FeedbackDialog(onDismiss: () -> Unit) {
   val uris = LocalUriHandler.current
+  val context = LocalContext.current
+  val info = remember { deviceInfo(context) }
+  fun open(title: String, body: String) {
+    onDismiss()
+    uris.openUri(Feedback.issueUrl(SOURCE_URL, title, body))
+  }
   androidx.compose.material3.AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text("Feedback and bug reports") },
     text = {
-      Text("Aligner Trackr is private: it never sends anything off your phone, not even crash reports. To share feedback or report a bug, open an issue on the app's GitHub page. For a bug, say what you did, what happened, and your Android version.")
+      androidx.compose.foundation.layout.Column {
+        Text("Aligner Trackr never sends anything off your phone, not even crash reports. Feedback goes in an issue on GitHub, which opens with the details below for a bug. You can check and change everything before posting.")
+        Spacer(Modifier.height(12.dp))
+        androidx.compose.material3.Surface(
+          shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+          color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ) {
+          Text(
+            info.lines().joinToString("\n"),
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+          )
+        }
+      }
     },
     confirmButton = {
-      androidx.compose.material3.TextButton(onClick = { onDismiss(); uris.openUri(NEW_ISSUE_URL) }) { Text("Open an issue") }
+      androidx.compose.material3.TextButton(onClick = { open("Bug: ", Feedback.bugBody(info)) }) { Text("Report a bug") }
     },
-    dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+    dismissButton = {
+      androidx.compose.material3.TextButton(onClick = { open("", Feedback.feedbackBody(info)) }) { Text("Send feedback") }
+    },
+  )
+}
+
+/** What a bug report says about the app and the phone: versions, and the two permissions the app relies on. */
+private fun deviceInfo(context: android.content.Context): Feedback.DeviceInfo {
+  val pkg = context.packageManager.getPackageInfo(context.packageName, 0)
+  val nm = context.getSystemService(android.app.NotificationManager::class.java)
+  val am = context.getSystemService(android.app.AlarmManager::class.java)
+  val maker = android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
+  val model = android.os.Build.MODEL
+  return Feedback.DeviceInfo(
+    appVersion = "${pkg.versionName} (${pkg.longVersionCode})",
+    android = "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+    device = if (model.startsWith(maker, ignoreCase = true)) model else "$maker $model",
+    notifications = nm.areNotificationsEnabled(),
+    exactAlarms = am.canScheduleExactAlarms(),
   )
 }
 

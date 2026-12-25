@@ -22,6 +22,10 @@ If Android backup is on for your phone, Android includes this data in your devic
 
 A report is made only when you tap **Share PDF**. It holds the patient name you entered, when the aligners started and when tracking began, and the wear time per day for the period you chose, never individual removals. Android's share sheet then sends it to the app you pick, such as email or a messaging app; from there, that app's privacy policy applies. The app keeps the latest copy in its cache, which only it can read, and Android clears it when space runs low.
 
+## Feedback and bug reports
+
+**Send feedback / bug report** opens a new issue on the app's GitHub page in your browser, with its text filled in. A bug report includes the app version, the Android version, the phone model, and whether notifications and Alarms & reminders are allowed; the dialog shows these before anything opens. Nothing is posted until you post it, and you can edit or delete any of it first. Issues on GitHub are public, and GitHub's privacy policy applies to them. No removals or report data are ever included.
+
 ## Links
 
 The About section's links (source code, this page) open in your browser. Opening them is up to you; the app itself never connects to them.
