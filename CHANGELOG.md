@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2
 
 - **Removals across midnight can be logged and edited.** Typing in 23:30 just after midnight means last night, and a put-back time earlier than the take-out time means the next morning. Before, the time stayed on the same day and the dialog called it invalid.
 - **Yesterday's limit alert clears at midnight**, when the daily total starts again, instead of staying in the notification shade.

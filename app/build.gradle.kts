@@ -12,8 +12,8 @@ android {
     applicationId = "io.github.kshatriyaabhay.alignertrackr"
     minSdk = 31
     targetSdk = 37
-    versionCode = 4
-    versionName = "1.2-beta1"
+    versionCode = 5
+    versionName = "1.2"
   }
 
   buildTypes {
