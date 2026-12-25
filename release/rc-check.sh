@@ -124,11 +124,13 @@ cold() { # cold start, wait, and check the app survived
   alive || { echo "The app isn't running 4 s after a cold start"; return 1; }
   ui wait "Take aligners out" || ui wait "Put aligners in" || ui wait "Begin aligner journey" || { echo "No main or welcome screen after a cold start"; return 1; }
 }
-onboard() { # on the welcome screen (fresh install, or updated from 1.0): begin the journey today
+onboard() { # on the welcome screen (fresh install, or updated from 1.0): begin today, with the alarm on
   ui has "Begin aligner journey" || return 0
   ui tap "Begin aligner journey" || { echo "No Begin aligner journey button"; return 1; }
-  ui wait "Begin tracking" || { echo "No start date dialog"; return 1; }
-  ui tap "Begin tracking" || { echo "No Begin tracking button"; return 1; }
+  ui wait "Next" || { echo "No start date dialog"; return 1; }
+  ui tap "Next" || { echo "No Next button"; return 1; }
+  ui wait "Turn on alarm" || { echo "No put-back alarm step"; return 1; }
+  ui tap "Turn on alarm" || { echo "No Turn on alarm button"; return 1; }
   ui wait "Take aligners out" || { echo "No main screen after beginning"; return 1; }
 }
 launch_all() { # every launchable activity of the RC

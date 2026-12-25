@@ -24,6 +24,7 @@ import io.github.kshatriyaabhay.alignertrackr.data.Mode
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
 import io.github.kshatriyaabhay.alignertrackr.ui.AboutScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.WelcomeScreen
+import io.github.kshatriyaabhay.alignertrackr.ui.warnIfAlarmsInexact
 import java.time.ZoneId
 import io.github.kshatriyaabhay.alignertrackr.ui.MainScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.theme.AlignerTrackrTheme
@@ -48,10 +49,14 @@ class MainActivity : ComponentActivity() {
           WelcomeScreen(
             today = today,
             loggedSince = remember { store.firstLoggedDay(zone) },
-            onBegin = { journeySince ->
-              store.beginTracking(journeySince, today, zone, keepRecords = true)
+            alarmMinutes = state.alarmMinutes,
+            onBegin = { begin ->
+              store.beginTracking(begin.journeySince, today, zone, keepRecords = true)
+              store.setAlarmOn(begin.alarmOn)
+              store.setAlarmMinutes(begin.alarmMinutes)
               Tracker.sync(this)
               askForNotifications()
+              if (begin.alarmOn) warnIfAlarmsInexact(this)
             },
             onExplore = { store.explore(); askForNotifications() },
           )

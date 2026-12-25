@@ -23,6 +23,12 @@ data class TrackerState(
   val journeySince: LocalDate? = null,
   /** The day the app began tracking for real; nothing before it was recorded. Null until tracking. */
   val begunOn: LocalDate? = null,
+  /** Set a put-back alarm automatically each time the aligners come out. */
+  val alarmOn: Boolean = true,
+  /** How long after taking the aligners out the put-back alarm rings. */
+  val alarmMinutes: Int = 30,
+  /** When the current removal's put-back alarm rings (or rang), if it has one. */
+  val alarmAt: Long? = null,
 ) {
   val isRunning: Boolean get() = runningSince != null
   val limitMs: Long get() = limitMinutes * 60_000L

@@ -14,6 +14,7 @@ An Android app that tracks how long your clear aligners are out of your mouth ea
 
 - A running total of out-of-tray time that resets at local midnight. A removal that crosses midnight is split between the two days.
 - A daily limit (2 hours by default, adjustable in 15-minute steps), with an alert when you reach it.
+- A put-back alarm (on by default, 30 minutes after you take them out; adjustable), which rings as an alarm with a "10 more mins" button.
 - A home screen widget that starts and stops the timer, with a live total and time left (or time over).
 - A Live Update while the aligners are out (Android 16+): a status bar chip counting down to the limit, then up past it, plus a progress bar on the lock screen and at the top of the shade, with an "Aligners in" button.
 - Today's removals, which you can edit or delete, a way to add a removal you forgot to time, and a 7-day chart.

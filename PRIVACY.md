@@ -7,7 +7,7 @@ Aligner Trackr has no account, no ads, no analytics and no crash reporting. It d
 In the app's private storage, which other apps can't read:
 
 - the start and end time of each removal, for the last 60 days;
-- your daily limit;
+- your daily limit, and your put-back alarm setting;
 - the patient name you last entered for a wear report;
 - the day you started (or will start) wearing aligners, and the day the app began tracking;
 - whether the timer is running, and whether you dismissed its Live Update.

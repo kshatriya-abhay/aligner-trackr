@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -134,8 +136,11 @@ fun MainScreen(onAbout: () -> Unit) {
     ) {
       if (state.mode == Mode.EXPLORE) {
         item {
-          ExploreBanner(today) { journeySince ->
-            store.beginTracking(journeySince, DayMath.dayOf(System.currentTimeMillis(), zone), zone, keepRecords = false)
+          ExploreBanner(today, state.alarmMinutes) { begin ->
+            store.beginTracking(begin.journeySince, DayMath.dayOf(System.currentTimeMillis(), zone), zone, keepRecords = false)
+            store.setAlarmOn(begin.alarmOn)
+            store.setAlarmMinutes(begin.alarmMinutes)
+            if (begin.alarmOn) warnIfAlarmsInexact(context)
             Tracker.sync(context)
           }
           Spacer(Modifier.height(12.dp))
@@ -158,6 +163,9 @@ fun MainScreen(onAbout: () -> Unit) {
             TimerHero(state, total, now)
             Spacer(Modifier.height(20.dp))
             TimerControls(state.isRunning, onToggle = { Tracker.toggle(context) }, onAdd = { adding = true })
+            if (state.isRunning) {
+              PutBackAlarmRow(state.alarmAt, state.alarmMinutes, now) { at -> store.setAlarmAt(at); Tracker.sync(context) }
+            }
           }
         }
         Spacer(Modifier.height(12.dp))
@@ -176,10 +184,24 @@ fun MainScreen(onAbout: () -> Unit) {
       item {
         Spacer(Modifier.height(24.dp))
         SectionHeader("Last 7 days")
-        WeekChart(all, now, zone, state.limitMs)
+        WeekChart(all, now, zone, state.limitMs, state.trackingSince)
         Spacer(Modifier.height(24.dp))
         SectionHeader("Daily limit")
-        LimitSetting(state.limitMinutes) { store.setLimitMinutes(it); Tracker.sync(context) }
+        var warningDismissed by remember { mutableStateOf(store.limitWarningDismissed()) }
+        LimitSetting(
+          state.limitMinutes,
+          warningDismissed,
+          onDismissWarning = { store.dismissLimitWarning(); warningDismissed = true },
+        ) {
+          store.setLimitMinutes(it)
+          warningDismissed = store.limitWarningDismissed()
+          Tracker.sync(context)
+        }
+        Spacer(Modifier.height(24.dp))
+        SectionHeader("Put-back alarm")
+        AlarmSetting(state.alarmOn, state.alarmMinutes, onToggle = { store.setAlarmOn(it) }, onMinutes = { store.setAlarmMinutes(it) })
+        WidgetPrompt()
+        // When the journey started: near the end, where it can be changed.
         val journey = state.journeySince
         val begun = state.begunOn
         if (state.mode == Mode.TRACKING && journey != null && begun != null) {
@@ -187,7 +209,6 @@ fun MainScreen(onAbout: () -> Unit) {
           SectionHeader("Your aligners")
           JourneyRow(journey, today, begun) { store.setJourneySince(it) }
         }
-        WidgetPrompt()
       }
       aboutSection(onAbout)
     }
@@ -448,10 +469,11 @@ private fun SessionRow(s: Session, now: Long, index: Int, count: Int, onClick: (
 }
 
 @Composable
-private fun WeekChart(sessions: List<Session>, now: Long, zone: ZoneId, limitMs: Long) {
+private fun WeekChart(sessions: List<Session>, now: Long, zone: ZoneId, limitMs: Long, trackingSince: LocalDate?) {
   val today = DayMath.dayOf(now, zone)
   val days = (6 downTo 0).map { today.minusDays(it.toLong()) }
-  val totals = days.map { DayMath.totalOn(it, sessions, now, zone) }
+  // Days before tracking began (or a future start) are left empty: they don't count.
+  val totals = days.map { if (trackingSince != null && it.isBefore(trackingSince)) 0L else DayMath.totalOn(it, sessions, now, zone) }
   val max = maxOf(limitMs, totals.maxOrNull() ?: 0L).toFloat()
 
   Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -502,8 +524,9 @@ private fun DayBar(day: LocalDate, total: Long, fraction: Float, over: Boolean, 
 }
 
 @Composable
-private fun LimitSetting(minutes: Int, onChange: (Int) -> Unit) {
+private fun LimitSetting(minutes: Int, warningDismissed: Boolean, onDismissWarning: () -> Unit, onChange: (Int) -> Unit) {
   Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+   Column {
     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f)) {
         Text(formatDuration(minutes * 60_000L), style = MaterialTheme.typography.headlineMediumEmphasized)
@@ -525,6 +548,119 @@ private fun LimitSetting(minutes: Int, onChange: (Int) -> Unit) {
         shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
       ) { Icon(Icons.Filled.Add, contentDescription = "Raise limit by 15 minutes") }
     }
+    // More than the usual 2 hours out: worth checking with whoever prescribed the aligners.
+    if (minutes > TrackerStore.DEFAULT_LIMIT_MINUTES && !warningDismissed) {
+      Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+      ) {
+        Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text(
+            "Make sure that your dentist is fine with this.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.weight(1f),
+          )
+          androidx.compose.material3.IconButton(onClick = onDismissWarning) {
+            Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = MaterialTheme.colorScheme.onErrorContainer)
+          }
+        }
+      }
+    }
+   }
+  }
+}
+
+/** While the aligners are out: when the put-back alarm rings, with a way to cancel it, or to set one. */
+@Composable
+private fun PutBackAlarmRow(alarmAt: Long?, minutes: Int, now: Long, onChange: (Long?) -> Unit) {
+  val context = LocalContext.current
+  val pending = alarmAt != null && alarmAt > now
+  Row(
+    Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp, end = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+    Spacer(Modifier.width(8.dp))
+    Text(
+      if (pending) "Alarm at ${clock(alarmAt!!)}" else "No put-back alarm",
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.weight(1f),
+    )
+    if (pending) {
+      androidx.compose.material3.TextButton(onClick = { onChange(null) }) { Text("Cancel") }
+    } else {
+      androidx.compose.material3.TextButton(onClick = {
+        warnIfAlarmsInexact(context)
+        onChange(System.currentTimeMillis() + minutes * 60_000L)
+      }) { Text("Ring in ${formatDuration(minutes * 60_000L)}") }
+    }
+  }
+}
+
+/**
+ * The put-back alarm setting: on or off for every removal, and how long after taking them out.
+ * A single removal's alarm can still be set or cancelled from the timer card.
+ */
+@Composable
+private fun AlarmSetting(on: Boolean, minutes: Int, onToggle: (Boolean) -> Unit, onMinutes: (Int) -> Unit) {
+  val context = LocalContext.current
+  Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+          Text("Ring when I take them out", style = MaterialTheme.typography.titleMedium)
+          Text(
+            "An alarm with a ${SNOOZE_LABEL} button, so a meal doesn't turn into an hour.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Spacer(Modifier.width(12.dp))
+        androidx.compose.material3.Switch(
+          checked = on,
+          onCheckedChange = { if (it) warnIfAlarmsInexact(context); onToggle(it) },
+        )
+      }
+      Spacer(Modifier.height(12.dp))
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+          Text(formatDuration(minutes * 60_000L), style = MaterialTheme.typography.headlineMediumEmphasized)
+          Text("after taking them out", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        FilledTonalIconButton(
+          onClick = { onMinutes(minutes - 5) },
+          enabled = minutes > 5,
+          shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+        ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+        Spacer(Modifier.width(8.dp))
+        FilledTonalIconButton(
+          onClick = { onMinutes(minutes + 5) },
+          enabled = minutes < 180,
+          shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+        ) { Icon(Icons.Filled.Add, contentDescription = "Alarm 5 minutes later") }
+      }
+    }
+  }
+}
+
+private val SNOOZE_LABEL = "\"${Tracker.SNOOZE_MINUTES} more mins\""
+
+/**
+ * The app holds USE_EXACT_ALARM, which grants "Alarms & reminders" without asking, so this
+ * shouldn't happen; if that access is ever missing, say so and open the setting.
+ */
+fun warnIfAlarmsInexact(context: android.content.Context) {
+  val am = context.getSystemService(android.app.AlarmManager::class.java)
+  if (am.canScheduleExactAlarms()) return
+  android.widget.Toast.makeText(context, "Allow Alarms & reminders so the alarm rings on time", android.widget.Toast.LENGTH_LONG).show()
+  runCatching {
+    context.startActivity(
+      android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:${context.packageName}"))
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
   }
 }
 

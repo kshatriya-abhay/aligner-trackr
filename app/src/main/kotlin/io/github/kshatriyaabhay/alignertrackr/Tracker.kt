@@ -1,6 +1,9 @@
 package io.github.kshatriyaabhay.alignertrackr
 
 import android.app.AlarmManager
+import android.app.Notification
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -32,11 +35,17 @@ object Tracker {
   const val ACTION_MIDNIGHT = "io.github.kshatriyaabhay.alignertrackr.MIDNIGHT"
   const val ACTION_TICK = "io.github.kshatriyaabhay.alignertrackr.TICK"
   const val ACTION_LIVE_DISMISSED = "io.github.kshatriyaabhay.alignertrackr.LIVE_DISMISSED"
+  const val ACTION_PUT_BACK = "io.github.kshatriyaabhay.alignertrackr.PUT_BACK"
+  const val ACTION_SNOOZE = "io.github.kshatriyaabhay.alignertrackr.SNOOZE"
+  const val ACTION_ALARM_DISMISSED = "io.github.kshatriyaabhay.alignertrackr.ALARM_DISMISSED"
+  const val SNOOZE_MINUTES = 10
 
   private const val CHANNEL_RUNNING = "running"
   private const val CHANNEL_ALERTS = "alerts"
   private const val NOTIF_RUNNING = 1
   private const val NOTIF_LIMIT = 2
+  private const val NOTIF_ALARM = 3
+  private const val CHANNEL_ALARM = "put_back_alarm"
 
   fun today(context: Context, now: Long = System.currentTimeMillis()): Today {
     val state = TrackerStore(context).read()
@@ -79,6 +88,18 @@ object Tracker {
     nm.createNotificationChannel(
       NotificationChannel(CHANNEL_ALERTS, "Daily limit", NotificationManager.IMPORTANCE_HIGH).apply {
         description = "Tells you when today's out-of-tray time reaches the limit"
+      }
+    )
+    nm.createNotificationChannel(
+      NotificationChannel(CHANNEL_ALARM, "Put-back alarm", NotificationManager.IMPORTANCE_HIGH).apply {
+        description = "Rings when it's time to put your aligners back in"
+        // An alarm, not a ping: the alarm sound and volume, which Do Not Disturb lets through by default.
+        setSound(
+          RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+          AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+        )
+        enableVibration(true)
+        vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
       }
     )
   }
@@ -174,6 +195,45 @@ object Tracker {
 
   fun clearLimitAlert(context: Context) = NotificationManagerCompat.from(context).cancel(NOTIF_LIMIT)
 
+  /** The put-back alarm going off: rings (looping, for up to 5 minutes) until acted on. */
+  private fun ringPutBackAlarm(context: Context, today: Today) {
+    val nm = NotificationManagerCompat.from(context)
+    if (!nm.areNotificationsEnabled()) return
+    ensureChannels(context)
+    val since = today.state.runningSince ?: return
+    val notification = NotificationCompat.Builder(context, CHANNEL_ALARM)
+      .setSmallIcon(R.drawable.ic_tooth)
+      .setContentTitle("Time to put your aligners back in")
+      .setContentText("They've been out ${formatDuration(today.now - since)}.")
+      .setPriority(NotificationCompat.PRIORITY_MAX)
+      .setCategory(NotificationCompat.CATEGORY_ALARM)
+      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+      .setTimeoutAfter(5 * 60_000L)
+      .setContentIntent(openApp(context))
+      .setDeleteIntent(broadcast(context, ACTION_ALARM_DISMISSED, 15))
+      .addAction(0, "Aligners in", broadcast(context, ACTION_STOP, 13))
+      .addAction(0, "$SNOOZE_MINUTES more mins", broadcast(context, ACTION_SNOOZE, 14))
+      .build()
+    notification.flags = notification.flags or Notification.FLAG_INSISTENT // loop the sound
+    try {
+      nm.notify(NOTIF_ALARM, notification)
+    } catch (_: SecurityException) {
+    }
+  }
+
+  /** "10 more mins": silence the alarm and set it again from now. */
+  fun snooze(context: Context) {
+    NotificationManagerCompat.from(context).cancel(NOTIF_ALARM)
+    TrackerStore(context).setAlarmAt(System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L)
+    sync(context)
+  }
+
+  internal fun onPutBackAlarm(context: Context) {
+    val today = today(context)
+    val at = today.state.alarmAt ?: return
+    if (today.state.isRunning && at <= today.now + 1_000) ringPutBackAlarm(context, today)
+  }
+
   // --- Alarms ----------------------------------------------------------------------------------
 
   private fun scheduleAlarms(context: Context, today: Today) {
@@ -187,6 +247,18 @@ object Tracker {
     } else {
       am.cancel(limitIntent)
     }
+
+    // The put-back alarm, as an alarm clock: exact even in Doze, and shown with the alarm icon in
+    // the status bar. Gone (and silenced) once the aligners are back in.
+    val putBack = broadcast(context, ACTION_PUT_BACK, 23)
+    val alarmAt = today.state.alarmAt
+    if (today.state.isRunning && alarmAt != null && alarmAt > today.now) {
+      if (am.canScheduleExactAlarms()) am.setAlarmClock(AlarmManager.AlarmClockInfo(alarmAt, openApp(context)), putBack)
+      else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarmAt, putBack)
+    } else {
+      am.cancel(putBack)
+    }
+    if (!today.state.isRunning) NotificationManagerCompat.from(context).cancel(NOTIF_ALARM)
 
     // While running, refresh once a minute so the Live Update's progress bar keeps moving.
     // Doze throttles this when the screen is off, which is fine: nobody is looking then.
@@ -247,6 +319,12 @@ class TrackerReceiver : BroadcastReceiver() {
         TrackerStore(context).read().runningSince?.let { TrackerStore(context).setLiveDismissedFor(it) }
         Tracker.sync(context)
       }
+      Tracker.ACTION_PUT_BACK -> {
+        Tracker.onPutBackAlarm(context)
+        Tracker.sync(context)
+      }
+      Tracker.ACTION_SNOOZE -> Tracker.snooze(context)
+      Tracker.ACTION_ALARM_DISMISSED -> {} // swiped away: silenced, and the alarm stays spent
       Tracker.ACTION_LIMIT -> {
         Tracker.onLimitAlarm(context)
         Tracker.sync(context)

@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,7 +63,7 @@ import java.time.format.FormatStyle
  * are kept when tracking begins from here.
  */
 @Composable
-fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, onBegin: (journeySince: LocalDate) -> Unit, onExplore: () -> Unit) {
+fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, alarmMinutes: Int, onBegin: (Begin) -> Unit, onExplore: () -> Unit) {
   var asking by rememberSaveable { mutableStateOf(false) }
   val c = MaterialTheme.colorScheme
   Surface(Modifier.fillMaxSize(), color = c.surface) {
@@ -122,13 +123,71 @@ fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, onBegin: (journeySi
     }
   }
   if (asking) {
-    StartDateDialog(
-      begunOn = loggedSince ?: today,
-      clearsRecords = false,
-      onDismiss = { asking = false },
-      onConfirm = { asking = false; onBegin(it) },
+    BeginFlow(begunOn = loggedSince ?: today, clearsRecords = false, alarmMinutes = alarmMinutes, onDismiss = { asking = false }) {
+      asking = false
+      onBegin(it)
+    }
+  }
+}
+
+/** What the user chose when beginning: when the aligners start, and the put-back alarm. */
+data class Begin(val journeySince: LocalDate, val alarmOn: Boolean, val alarmMinutes: Int)
+
+/** Beginning to track, in two steps: the start date, then the put-back alarm. */
+@Composable
+fun BeginFlow(begunOn: LocalDate, clearsRecords: Boolean, alarmMinutes: Int, onDismiss: () -> Unit, onDone: (Begin) -> Unit) {
+  var journey by rememberSaveable { mutableStateOf<Long?>(null) } // epoch day, once chosen
+  val chosen = journey
+  if (chosen == null) {
+    StartDateDialog(begunOn = begunOn, clearsRecords = clearsRecords, confirmLabel = "Next", onDismiss = onDismiss, onConfirm = { journey = it.toEpochDay() })
+  } else {
+    AlarmSetupDialog(
+      initialMinutes = alarmMinutes,
+      onDismiss = onDismiss,
+      onDone = { on, minutes -> onDone(Begin(LocalDate.ofEpochDay(chosen), on, minutes)) },
     )
   }
+}
+
+/**
+ * The put-back alarm, offered while beginning: on by default, 30 minutes (about a meal), adjustable.
+ * Turning it on is followed by Android's notification prompt, since the alarm rings as one.
+ */
+@Composable
+private fun AlarmSetupDialog(initialMinutes: Int, onDismiss: () -> Unit, onDone: (on: Boolean, minutes: Int) -> Unit) {
+  var minutes by rememberSaveable { mutableStateOf(initialMinutes) }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Remind you to put them back in?") },
+    text = {
+      Column {
+        Text("An alarm rings this long after you take your aligners out, with a \"10 more mins\" button. A meal usually takes about 30 minutes, and brushing about 15.")
+        Spacer(Modifier.height(16.dp))
+        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(
+            io.github.kshatriyaabhay.alignertrackr.data.formatDuration(minutes * 60_000L),
+            style = MaterialTheme.typography.headlineMediumEmphasized,
+            modifier = Modifier.weight(1f),
+          )
+          androidx.compose.material3.FilledTonalIconButton(onClick = { minutes = (minutes - 5).coerceAtLeast(5) }, enabled = minutes > 5) {
+            Text("−", style = MaterialTheme.typography.titleLarge)
+          }
+          Spacer(Modifier.size(8.dp))
+          androidx.compose.material3.FilledTonalIconButton(onClick = { minutes = (minutes + 5).coerceAtMost(180) }, enabled = minutes < 180) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Add, contentDescription = "5 minutes later")
+          }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+          "Android will ask to allow notifications next, so the alarm can ring. You can change this any time.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    },
+    confirmButton = { TextButton(onClick = { onDone(true, minutes) }) { Text("Turn on alarm") } },
+    dismissButton = { TextButton(onClick = { onDone(false, minutes) }) { Text("Not now") } },
+  )
 }
 
 /** At the top of the main screen while the journey's start is still ahead. */
@@ -155,7 +214,7 @@ fun UpcomingBanner(start: LocalDate, today: LocalDate) {
 
 /** At the top of the main screen while exploring: nothing counts until tracking begins. */
 @Composable
-fun ExploreBanner(today: LocalDate, onBegin: (journeySince: LocalDate) -> Unit) {
+fun ExploreBanner(today: LocalDate, alarmMinutes: Int, onBegin: (Begin) -> Unit) {
   var asking by rememberSaveable { mutableStateOf(false) }
   val c = MaterialTheme.colorScheme
   Surface(shape = MaterialTheme.shapes.extraLarge, color = c.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
@@ -177,12 +236,10 @@ fun ExploreBanner(today: LocalDate, onBegin: (journeySince: LocalDate) -> Unit) 
     }
   }
   if (asking) {
-    StartDateDialog(
-      begunOn = today,
-      clearsRecords = true,
-      onDismiss = { asking = false },
-      onConfirm = { asking = false; onBegin(it) },
-    )
+    BeginFlow(begunOn = today, clearsRecords = true, alarmMinutes = alarmMinutes, onDismiss = { asking = false }) {
+      asking = false
+      onBegin(it)
+    }
   }
 }
 

@@ -28,6 +28,9 @@ class TrackerStore(context: Context) {
       trackingSince = trackingSince(begun, journey),
       journeySince = journey,
       begunOn = begun,
+      alarmOn = prefs.getBoolean(KEY_ALARM_ON, true),
+      alarmMinutes = prefs.getInt(KEY_ALARM_MINUTES, DEFAULT_ALARM_MINUTES),
+      alarmAt = prefs.getLong(KEY_ALARM_AT, 0L).takeIf { it > 0 },
     )
   }
 
@@ -52,7 +55,7 @@ class TrackerStore(context: Context) {
       .putString(KEY_MODE, Mode.TRACKING.name)
       .putLong(KEY_BEGUN, begun.toEpochDay())
       .putLong(KEY_JOURNEY_SINCE, journeySince.toEpochDay())
-    if (!keepRecords) edit.remove(KEY_SESSIONS).remove(KEY_RUNNING).remove(KEY_LIVE_DISMISSED)
+    if (!keepRecords) edit.remove(KEY_SESSIONS).remove(KEY_RUNNING).remove(KEY_LIVE_DISMISSED).remove(KEY_ALARM_AT)
     edit.commit()
   }
 
@@ -66,8 +69,11 @@ class TrackerStore(context: Context) {
 
   @Synchronized
   fun start(now: Long) {
-    if (read().isRunning) return
-    prefs.edit().putLong(KEY_RUNNING, now).commit()
+    val state = read()
+    if (state.isRunning) return
+    val edit = prefs.edit().putLong(KEY_RUNNING, now)
+    if (state.alarmOn) edit.putLong(KEY_ALARM_AT, now + state.alarmMinutes * 60_000L) else edit.remove(KEY_ALARM_AT)
+    edit.commit()
   }
 
   @Synchronized
@@ -75,7 +81,7 @@ class TrackerStore(context: Context) {
     val state = read()
     val since = state.runningSince ?: return
     val kept = prune(state.sessions + Session(since, maxOf(now, since)), now)
-    prefs.edit().putString(KEY_SESSIONS, encode(kept)).remove(KEY_RUNNING).commit()
+    prefs.edit().putString(KEY_SESSIONS, encode(kept)).remove(KEY_RUNNING).remove(KEY_ALARM_AT).commit()
   }
 
   @Synchronized
@@ -83,7 +89,7 @@ class TrackerStore(context: Context) {
     val state = read()
     if (old.end == null) {
       // Editing the running session: only its start can move.
-      if (new == null) prefs.edit().remove(KEY_RUNNING).commit()
+      if (new == null) prefs.edit().remove(KEY_RUNNING).remove(KEY_ALARM_AT).commit()
       else prefs.edit().putLong(KEY_RUNNING, new.start).commit()
       return
     }
@@ -114,8 +120,34 @@ class TrackerStore(context: Context) {
     prefs.edit().putString(KEY_PATIENT, name.trim()).apply()
   }
 
+  /** Turn the automatic put-back alarm on or off (for future removals). */
+  fun setAlarmOn(on: Boolean) {
+    prefs.edit().putBoolean(KEY_ALARM_ON, on).commit()
+  }
+
+  fun setAlarmMinutes(minutes: Int) {
+    prefs.edit().putInt(KEY_ALARM_MINUTES, minutes.coerceIn(5, 180)).commit()
+  }
+
+  /** Set, move (snooze) or cancel ([at] null) the current removal's put-back alarm. */
+  @Synchronized
+  fun setAlarmAt(at: Long?) {
+    if (at != null && !read().isRunning) return
+    if (at == null) prefs.edit().remove(KEY_ALARM_AT).commit() else prefs.edit().putLong(KEY_ALARM_AT, at).commit()
+  }
+
   fun setLimitMinutes(minutes: Int) {
-    prefs.edit().putInt(KEY_LIMIT, minutes.coerceIn(15, 6 * 60)).commit()
+    val edit = prefs.edit().putInt(KEY_LIMIT, minutes.coerceIn(15, 6 * 60))
+    // Back at or under the usual limit: raising it again warns again.
+    if (minutes <= DEFAULT_LIMIT_MINUTES) edit.remove(KEY_LIMIT_WARNING_DISMISSED)
+    edit.commit()
+  }
+
+  /** Whether the "check with your dentist" note for a limit over 2 hours was dismissed. */
+  fun limitWarningDismissed(): Boolean = prefs.getBoolean(KEY_LIMIT_WARNING_DISMISSED, false)
+
+  fun dismissLimitWarning() {
+    prefs.edit().putBoolean(KEY_LIMIT_WARNING_DISMISSED, true).commit()
   }
 
   fun changes(): Flow<TrackerState> = callbackFlow {
@@ -132,6 +164,7 @@ class TrackerStore(context: Context) {
 
   companion object {
     const val DEFAULT_LIMIT_MINUTES = 120
+    const val DEFAULT_ALARM_MINUTES = 30
     private const val KEEP_DAYS = 60
     private const val KEY_SESSIONS = "sessions"
     private const val KEY_RUNNING = "running_since"
@@ -140,6 +173,10 @@ class TrackerStore(context: Context) {
     private const val KEY_PATIENT = "patient_name"
     private const val KEY_MODE = "mode"
     private const val KEY_BEGUN = "begun_on"
+    private const val KEY_ALARM_ON = "alarm_on"
+    private const val KEY_LIMIT_WARNING_DISMISSED = "limit_warning_dismissed"
+    private const val KEY_ALARM_MINUTES = "alarm_minutes"
+    private const val KEY_ALARM_AT = "alarm_at"
     private const val KEY_JOURNEY_SINCE = "journey_since"
 
     /**
