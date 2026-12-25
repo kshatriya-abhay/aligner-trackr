@@ -54,6 +54,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -113,47 +116,35 @@ fun StatsScreen(onBack: () -> Unit) {
       )
     },
   ) { padding ->
-    LazyColumn(
-      modifier = Modifier.fillMaxSize(),
-      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 24.dp),
-      verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    // One screen, no scrolling: the chart takes whatever room the rest leaves.
+    Column(
+      Modifier.fillMaxSize().padding(padding).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
     ) {
-      item {
-        PeriodPicker(days) { days = it }
-        Spacer(Modifier.height(16.dp))
-      }
+      PeriodPicker(days) { days = it }
+      Spacer(Modifier.height(16.dp))
       if (upcoming) {
-        item {
-          Text(
-            "Stats start on ${since!!.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-          )
-        }
-        return@LazyColumn
+        Text(
+          "Stats start on ${since!!.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}",
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+          textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        return@Column
       }
-      item {
-        StartDates(summary)
-        SummaryTiles(summary)
-        Spacer(Modifier.height(12.dp))
-        WearChart(summary)
-        Spacer(Modifier.height(24.dp))
-      }
-      val rows = summary.days.reversed()
-      itemsIndexed(rows, key = { _, d -> d.date.toEpochDay() }) { i, d -> DayRow(d, i, rows.size) }
-      item {
-        Spacer(Modifier.height(24.dp))
-        FilledTonalButton(
-          onClick = { sharing = true },
-          modifier = Modifier.fillMaxWidth().height(56.dp),
-          shapes = ButtonDefaults.shapes(),
-        ) {
-          Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(20.dp))
-          Spacer(Modifier.width(8.dp))
-          Text("Share as PDF", style = MaterialTheme.typography.titleMedium)
-        }
+      StartDates(summary)
+      SummaryTiles(summary)
+      Spacer(Modifier.height(12.dp))
+      WearChart(summary, Modifier.weight(1f))
+      Spacer(Modifier.height(16.dp))
+      FilledTonalButton(
+        onClick = { sharing = true },
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+        shapes = ButtonDefaults.shapes(),
+      ) {
+        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Share as PDF", style = MaterialTheme.typography.titleMedium)
       }
     }
   }
@@ -229,10 +220,11 @@ private fun Tile(value: String, label: String, container: Color, content: Color,
 /**
  * Wear time per day on a 0–24 h axis against the dashed goal, as in the report. Days below the
  * goal are red. Today shows what's worn so far, over a faint bar for what it reaches by midnight
- * if they stay in. Starts at the first tracked day of the period, like the report.
+ * if they stay in. Starts at the first tracked day of the period, like the report. Tap or drag
+ * across it to read a day: today to begin with.
  */
 @Composable
-private fun WearChart(s: Report.Summary) {
+private fun WearChart(s: Report.Summary, modifier: Modifier = Modifier) {
   val c = MaterialTheme.colorScheme
   val measurer = rememberTextMeasurer()
   val labelStyle = MaterialTheme.typography.labelSmall.copy(color = c.onSurfaceVariant)
@@ -242,18 +234,52 @@ private fun WearChart(s: Report.Summary) {
   LaunchedEffect(n, s.days.firstOrNull()?.date) { grow.snapTo(0f); grow.animateTo(1f, spec) }
   val locale = LocalConfiguration.current.locales[0]
   val below = s.days.count { it.goalMet == false }
+  var selected by remember(n, s.days.firstOrNull()?.date) { mutableIntStateOf(n - 1) }
+  val sel = s.days.getOrNull(selected)
+  // Bars stop short of the goal's label on the right.
+  val labelW = measurer.measure(formatDuration(s.goalMs), labelStyle).size.width
+  val gutter = with(androidx.compose.ui.platform.LocalDensity.current) { labelW.toDp() } + 8.dp
+  fun pick(x: Float, width: Int, density: Float) {
+    val barsW = width - labelW - 8 * density
+    selected = (x / (barsW / n)).toInt().coerceIn(0, n - 1)
+  }
 
-  Surface(shape = RoundedCornerShape(28.dp), color = c.surfaceContainer) {
-    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+  Surface(shape = RoundedCornerShape(28.dp), color = c.surfaceContainer, modifier = modifier) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+      if (sel != null) {
+        Row(verticalAlignment = Alignment.Bottom) {
+          Text(
+            formatDuration(sel.wornMs),
+            style = MaterialTheme.typography.headlineSmallEmphasized,
+            color = if (sel.goalMet == false) c.error else c.onSurface,
+          )
+          Spacer(Modifier.width(8.dp))
+          Text(
+            when {
+              sel.partial -> "worn today so far"
+              sel.goalMet == false -> "worn ${sel.date.format(DateTimeFormatter.ofPattern("EEE d MMM", locale))} · below goal"
+              else -> "worn ${sel.date.format(DateTimeFormatter.ofPattern("EEE d MMM", locale))}"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 3.dp),
+          )
+        }
+        Spacer(Modifier.height(12.dp))
+      }
       Canvas(
-        Modifier.fillMaxWidth().height(180.dp).semantics {
-          contentDescription = "Wear time per day, $below of ${s.fullDays} days below the goal"
-        },
+        Modifier.fillMaxWidth().weight(1f)
+          .pointerInput(n, labelW) { detectTapGestures { pick(it.x, size.width, density) } }
+          .pointerInput(n, labelW) { detectHorizontalDragGestures { change, _ -> pick(change.position.x, size.width, density) } }
+          .semantics {
+            contentDescription = "Wear time per day, $below of ${s.fullDays} days below the goal"
+          },
       ) {
-        // Bars stop short of the goal's label on the right.
         val label = measurer.measure(formatDuration(s.goalMs), labelStyle)
         val barsW = size.width - label.size.width - 8.dp.toPx()
         val slotW = barsW / n
+        // The day being read, as a soft column behind its bar.
+        drawRoundRect(c.surfaceContainerHighest, Offset(selected * slotW, 0f), Size(slotW, size.height), CornerRadius(minOf(slotW / 2, 16.dp.toPx())))
         val barW = minOf(slotW * if (n <= 7) 0.6f else 0.7f, 40.dp.toPx())
         val radius = CornerRadius(minOf(barW / 2, 12.dp.toPx()))
         val g = grow.value.coerceAtLeast(0f)
@@ -284,7 +310,7 @@ private fun WearChart(s: Report.Summary) {
       }
       Spacer(Modifier.height(8.dp))
       if (n <= 7) {
-        Row(Modifier.fillMaxWidth().padding(end = with(androidx.compose.ui.platform.LocalDensity.current) { (measurer.measure(formatDuration(s.goalMs), labelStyle).size.width).toDp() } + 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(end = gutter)) {
           s.days.forEach { d ->
             Text(
               d.date.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
@@ -296,47 +322,11 @@ private fun WearChart(s: Report.Summary) {
           }
         }
       } else {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(end = gutter), horizontalArrangement = Arrangement.SpaceBetween) {
           Text(s.days.first().date.format(DateTimeFormatter.ofPattern("d MMM", locale)), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
           Text("Today", style = MaterialTheme.typography.labelLargeEmphasized, color = c.primary)
         }
       }
     }
-  }
-}
-
-/** One day of the report: the date, a status mark, and the time out. */
-@Composable
-private fun DayRow(d: Report.Day, index: Int, count: Int) {
-  val c = MaterialTheme.colorScheme
-  val overLimit = d.goalMet == false
-  val locale = LocalConfiguration.current.locales[0]
-  ListItem(
-    onClick = {},
-    enabled = false,
-    shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
-    colors = ListItemDefaults.colors(
-      containerColor = c.surfaceContainer,
-      disabledContainerColor = c.surfaceContainer,
-    ),
-    leadingContent = {
-      Box(
-        Modifier.size(36.dp)
-          .clip(if (d.partial) MaterialShapes.Cookie9Sided.toShape() else MaterialShapes.Circle.toShape())
-          .background(if (overLimit) c.errorContainer else c.secondaryContainer),
-        contentAlignment = Alignment.Center,
-      ) {
-        when {
-          d.partial -> Icon(painterResource(R.drawable.ic_tooth), contentDescription = "Today, so far", tint = c.onSecondaryContainer, modifier = Modifier.size(18.dp))
-          overLimit -> Icon(Icons.Filled.Warning, contentDescription = "Below goal", tint = c.onErrorContainer, modifier = Modifier.size(18.dp))
-          else -> Icon(Icons.Filled.Check, contentDescription = "Goal met", tint = c.onSecondaryContainer, modifier = Modifier.size(18.dp))
-        }
-      }
-    },
-    trailingContent = {
-      Text(formatDuration(d.wornMs), style = MaterialTheme.typography.titleMedium, color = if (overLimit) c.error else c.onSurface)
-    },
-  ) {
-    Text(if (d.partial) "Today, so far" else d.date.format(DateTimeFormatter.ofPattern("EEE, d MMM", locale)), color = c.onSurface)
   }
 }

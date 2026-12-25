@@ -72,7 +72,7 @@ fun LazyListScope.aboutSection(onAbout: () -> Unit) {
       onClick = { feedback = true },
       shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
       colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) { Text("Send feedback") }
+    ) { Text("Send feedback / bug report") }
     if (feedback) FeedbackDialog { feedback = false }
   }
   item {
@@ -90,9 +90,9 @@ private fun FeedbackDialog(onDismiss: () -> Unit) {
   val uris = LocalUriHandler.current
   androidx.compose.material3.AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Send feedback") },
+    title = { Text("Feedback and bug reports") },
     text = {
-      Text("Aligner Trackr is private: it never sends anything off your phone. To share feedback with the developer, open an issue on the app's GitHub page.")
+      Text("Aligner Trackr is private: it never sends anything off your phone, not even crash reports. To share feedback or report a bug, open an issue on the app's GitHub page. For a bug, say what you did, what happened, and your Android version.")
     },
     confirmButton = {
       androidx.compose.material3.TextButton(onClick = { onDismiss(); uris.openUri(NEW_ISSUE_URL) }) { Text("Open an issue") }
