@@ -42,7 +42,7 @@ object Feedback {
 
   /** The new-issue page of [repo] with [title] and [body] filled in. */
   fun issueUrl(repo: String, title: String, body: String): String {
-    fun enc(s: String) = URLEncoder.encode(s, Charsets.UTF_8).replace("+", "%20")
+    fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
     return "$repo/issues/new?title=${enc(title)}&body=${enc(body)}"
   }
 }
