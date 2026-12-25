@@ -15,7 +15,6 @@ import io.github.kshatriyaabhay.alignertrackr.data.formatDuration
 import java.io.File
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import kotlin.math.ceil
 import java.util.Locale
 
 /** Draws a [Report.Summary] as an A4 PDF and shares it. */
@@ -101,9 +100,9 @@ object ReportPdf {
     // Summary tiles.
     val tileW = (W - 2 * M - 2 * 12f) / 3
     val tiles = listOf(
-      "Daily limit" to "${formatDuration(s.limitMs)} out",
-      "Average out" to (s.averageOutMs?.let { formatDuration(it) } ?: "–"),
-      "Within limit" to if (s.fullDays > 0) "${s.daysWithin} of ${s.fullDays} days" else "–",
+      "Daily goal" to "${formatDuration(s.goalMs)} worn",
+      "Average worn" to (s.averageWornMs?.let { formatDuration(it) } ?: "–"),
+      "Goal met" to if (s.fullDays > 0) "${s.daysMet} of ${s.fullDays} days" else "–",
     )
     tiles.forEachIndexed { i, (label, value) ->
       val x = M + i * (tileW + 12f)
@@ -113,18 +112,16 @@ object ReportPdf {
     }
     y += 64f + 36f
 
-    // Chart: time out per day, with the limit as a dashed line.
-    c.drawText("Time out per day", M, y, paint(13f, ink, bold = true))
+    // Chart: wear time per day on a 0–24 h axis, with the goal as a dashed line. Today shows
+    // what's worn so far, over a light bar for what it reaches if they stay in until midnight.
+    c.drawText("Wear time per day", M, y, paint(13f, ink, bold = true))
     y += 14f
     val chartTop = y
     val chartH = 150f
     val chartW = W - 2 * M
-    val limitH = s.limitMs / 3_600_000f
-    // At least an hour of headroom above the limit, and room for the longest day.
-    val maxH = maxOf(ceil(limitH + 1f), ceil(s.days.maxOfOrNull { it.outMs / 3_600_000f } ?: 0f)).coerceAtLeast(3f)
-    val step = ceil(maxH / 4f).toInt().coerceAtLeast(1)
+    val maxH = 24f
     fun yFor(hours: Float) = chartTop + chartH * (1 - (hours / maxH).coerceIn(0f, 1f))
-    (0..maxH.toInt() step step).forEach { h ->
+    (0..24 step 6).forEach { h ->
       c.drawText("${h}h", M - 6f, yFor(h.toFloat()) + 3f, paint(7f, muted, align = Paint.Align.RIGHT))
       if (h != 0) c.drawLine(M, yFor(h.toFloat()), W - M, yFor(h.toFloat()), Paint().apply { color = line })
     }
@@ -132,33 +129,42 @@ object ReportPdf {
     val slot = chartW / n
     val barW = minOf(slot * 0.62f, 36f)
     val bar = Paint(Paint.ANTI_ALIAS_FLAG)
+    val bottom = chartTop + chartH
     s.days.forEachIndexed { i, d ->
-      val top = minOf(yFor(d.outMs / 3_600_000f), chartTop + chartH - 2f) // a sliver for a day with no time out
       val cx = M + slot * i + slot / 2
-      bar.color = when (d.withinLimit) {
+      if (d.partial) {
+        bar.color = brandSoft
+        c.drawRoundRect(RectF(cx - barW / 2, yFor(d.possibleMs / 3_600_000f), cx + barW / 2, bottom), 4f, 4f, bar)
+      }
+      bar.color = when (d.goalMet) {
         true -> brand
         false -> warn
-        null -> Color.rgb(0xB5, 0xBE, 0xE0) // today, so far
+        null -> Color.rgb(0x8C, 0x9A, 0xD0) // today, so far
       }
-      c.drawRoundRect(RectF(cx - barW / 2, top, cx + barW / 2, chartTop + chartH), 4f, 4f, bar)
+      val top = minOf(yFor(d.wornMs / 3_600_000f), bottom - 2f)
+      c.drawRoundRect(RectF(cx - barW / 2, top, cx + barW / 2, bottom), 4f, 4f, bar)
       if (n <= 14 || i % 3 == 0 || i == n - 1) {
-        c.drawText(d.date.dayOfMonth.toString(), cx, chartTop + chartH + 14f, paint(8f, muted, align = Paint.Align.CENTER))
+        c.drawText(d.date.dayOfMonth.toString(), cx, bottom + 14f, paint(8f, muted, align = Paint.Align.CENTER))
       }
     }
-    val limitY = yFor(limitH)
-    c.drawLine(M, limitY, M + chartW, limitY, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    val goalY = yFor(s.goalMs / 3_600_000f)
+    c.drawLine(M, goalY, M + chartW, goalY, Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = good
       strokeWidth = 1.2f
       pathEffect = android.graphics.DashPathEffect(floatArrayOf(5f, 4f), 0f)
     })
-    c.drawText("limit ${formatDuration(s.limitMs)}", M + chartW, limitY - 4f, paint(8f, good, align = Paint.Align.RIGHT))
-    c.drawLine(M, chartTop + chartH, M + chartW, chartTop + chartH, Paint().apply { color = line })
+    c.drawText("goal", M + chartW + 4f, goalY - 1f, paint(7f, good))
+    c.drawText(formatDuration(s.goalMs), M + chartW + 4f, goalY + 8f, paint(7f, good))
+    c.drawLine(M, bottom, M + chartW, bottom, Paint().apply { color = line })
+    if (s.days.lastOrNull()?.partial == true) {
+      c.drawText("Today: worn so far, and in light, the most it can reach by midnight.", M, bottom + 28f, paint(8f, muted))
+    }
     y = chartTop + chartH + 44f
 
     // Table: one row per day.
     fun tableHeader() {
       c.drawText("Date", M, y, paint(10f, muted, bold = true))
-      c.drawText("Time out", W - M - 120f, y, paint(10f, muted, bold = true, align = Paint.Align.RIGHT))
+      c.drawText("Wear time", W - M - 120f, y, paint(10f, muted, bold = true, align = Paint.Align.RIGHT))
       c.drawText("Status", W - M, y, paint(10f, muted, bold = true, align = Paint.Align.RIGHT))
       y += 8f
       c.drawLine(M, y, W - M, y, Paint().apply { color = line })
@@ -186,10 +192,10 @@ object ReportPdf {
       }
       onPage++
       c.drawText(d.date.format(dayFmt), M, y, paint(11f))
-      c.drawText(formatDuration(d.outMs), W - M - 120f, y, paint(11f, ink, bold = true, align = Paint.Align.RIGHT))
-      val (status, color) = when (d.withinLimit) {
-        true -> "Within limit" to good
-        false -> "Over limit" to warn
+      c.drawText(formatDuration(d.wornMs), W - M - 120f, y, paint(11f, ink, bold = true, align = Paint.Align.RIGHT))
+      val (status, color) = when (d.goalMet) {
+        true -> "Goal met" to good
+        false -> "Below goal" to warn
         null -> "Today, so far" to muted
       }
       c.drawText(status, W - M, y, paint(11f, color, align = Paint.Align.RIGHT))
@@ -202,7 +208,7 @@ object ReportPdf {
 
   private fun footer(c: Canvas, s: Report.Summary, pageNo: Int) {
     c.drawText(
-      "Time out = total time the aligners were out of the mouth that day. Generated by Aligner Trackr on ${s.generatedOn.format(dateFmt)}.",
+      "Wear time = the day's length minus the time the aligners were out. Generated by Aligner Trackr on ${s.generatedOn.format(dateFmt)}.",
       M, H - 28f, paint(8f, muted),
     )
     c.drawText("Page $pageNo", W - M, H - 28f, paint(8f, muted, align = Paint.Align.RIGHT))

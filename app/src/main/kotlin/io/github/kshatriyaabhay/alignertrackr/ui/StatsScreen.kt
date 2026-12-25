@@ -80,10 +80,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
-import kotlin.math.ceil
 
 private val PERIODS = listOf(7, 14, 30)
-private const val HOUR = 3_600_000L
 
 /**
  * The last 7, 14 or 30 days in detail: the same summary, chart and days as the wear report, so
@@ -137,17 +135,10 @@ fun StatsScreen(onBack: () -> Unit) {
         return@LazyColumn
       }
       item {
+        StartDates(summary)
         SummaryTiles(summary)
         Spacer(Modifier.height(12.dp))
-        OutChart(summary, days, today)
-        if (summary.days.size < days) {
-          Text(
-            "Tracked since ${summary.trackingSince.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-          )
-        }
+        WearChart(summary)
         Spacer(Modifier.height(24.dp))
       }
       val rows = summary.days.reversed()
@@ -202,13 +193,26 @@ private fun PeriodPicker(days: Int, onPick: (Int) -> Unit) {
   }
 }
 
-/** Average out and days within the limit: the report's summary tiles. */
+/** As at the top of the report: when the aligners started, and when tracking did if that's later. */
+@Composable
+private fun StartDates(s: Report.Summary) {
+  val fmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+  val since = s.journeySince
+  val journey = since?.let { "Wearing aligners since ${it.format(fmt)} · day ${java.time.temporal.ChronoUnit.DAYS.between(it, s.generatedOn) + 1}" }
+  val tracking = if (since == null || since.isBefore(s.trackingSince)) "Tracked since ${s.trackingSince.format(fmt)}" else null
+  Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp)) {
+    journey?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+    tracking?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+  }
+}
+
+/** Average wear time and days the goal was met: the report's summary tiles. */
 @Composable
 private fun SummaryTiles(s: Report.Summary) {
   val c = MaterialTheme.colorScheme
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    Tile(s.averageOutMs?.let { formatDuration(it) } ?: "–", "average out", c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f))
-    Tile(if (s.fullDays > 0) "${s.daysWithin}/${s.fullDays}" else "–", "days within limit", c.tertiaryContainer, c.onTertiaryContainer, Modifier.weight(1f))
+    Tile(s.averageWornMs?.let { formatDuration(it) } ?: "–", "average worn", c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f))
+    Tile(if (s.fullDays > 0) "${s.daysMet}/${s.fullDays}" else "–", "days on goal (${formatDuration(s.goalMs)})", c.tertiaryContainer, c.onTertiaryContainer, Modifier.weight(1f))
   }
 }
 
@@ -223,65 +227,69 @@ private fun Tile(value: String, label: String, container: Color, content: Color,
 }
 
 /**
- * Time out per day against the dashed daily limit, as in the report: over-limit days in red,
- * today lighter because it isn't over. One slot per day of the period; untracked days stay empty.
+ * Wear time per day on a 0–24 h axis against the dashed goal, as in the report. Days below the
+ * goal are red. Today shows what's worn so far, over a faint bar for what it reaches by midnight
+ * if they stay in. Starts at the first tracked day of the period, like the report.
  */
 @Composable
-private fun OutChart(s: Report.Summary, period: Int, today: LocalDate) {
+private fun WearChart(s: Report.Summary) {
   val c = MaterialTheme.colorScheme
   val measurer = rememberTextMeasurer()
   val labelStyle = MaterialTheme.typography.labelSmall.copy(color = c.onSurfaceVariant)
-  val byDay = s.days.associateBy { it.date }
-  val slots = (period - 1 downTo 0).map { today.minusDays(it.toLong()) }
-  val maxOut = s.days.maxOfOrNull { it.outMs } ?: 0L
-  val axisHours = maxOf(ceil((s.limitMs + HOUR) / HOUR.toDouble()), ceil(maxOut / HOUR.toDouble()), 3.0).toFloat()
+  val n = s.days.size
   val grow = remember { Animatable(0f) }
   val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-  LaunchedEffect(period) { grow.snapTo(0f); grow.animateTo(1f, spec) }
+  LaunchedEffect(n, s.days.firstOrNull()?.date) { grow.snapTo(0f); grow.animateTo(1f, spec) }
   val locale = LocalConfiguration.current.locales[0]
-  val over = s.days.count { it.withinLimit == false }
+  val below = s.days.count { it.goalMet == false }
 
   Surface(shape = RoundedCornerShape(28.dp), color = c.surfaceContainer) {
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
       Canvas(
         Modifier.fillMaxWidth().height(180.dp).semantics {
-          contentDescription = "Time out per day, $over of ${s.fullDays} days over the limit"
+          contentDescription = "Wear time per day, $below of ${s.fullDays} days below the goal"
         },
       ) {
-        val slotW = size.width / period
-        val barW = slotW * if (period <= 7) 0.6f else 0.7f
+        // Bars stop short of the goal's label on the right.
+        val label = measurer.measure(formatDuration(s.goalMs), labelStyle)
+        val barsW = size.width - label.size.width - 8.dp.toPx()
+        val slotW = barsW / n
+        val barW = minOf(slotW * if (n <= 7) 0.6f else 0.7f, 40.dp.toPx())
         val radius = CornerRadius(minOf(barW / 2, 12.dp.toPx()))
-        fun y(ms: Long) = size.height * (1f - ms / (axisHours * HOUR))
-        slots.forEachIndexed { i, day ->
-          val d = byDay[day] ?: return@forEachIndexed
-          val top = y(d.outMs).coerceAtMost(size.height - 2.dp.toPx())
-          val h = (size.height - top) * grow.value.coerceAtLeast(0f)
-          val color = when {
-            d.partial -> c.primary.copy(alpha = 0.4f)
-            d.withinLimit == false -> c.error
+        val g = grow.value.coerceAtLeast(0f)
+        fun h(ms: Long) = size.height * (ms / Report.DAY_MS.toFloat()).coerceIn(0f, 1f) * g
+        s.days.forEachIndexed { i, d ->
+          val x = i * slotW + (slotW - barW) / 2
+          if (d.partial) {
+            val ph = h(d.possibleMs)
+            val faint = if (d.possibleMs < s.goalMs) c.error else c.primary
+            drawRoundRect(faint.copy(alpha = 0.16f), Offset(x, size.height - ph), Size(barW, ph), radius)
+          }
+          val wh = maxOf(h(d.wornMs), 2.dp.toPx())
+          val color = when (d.goalMet) {
+            false -> c.error
             else -> c.primary
           }
-          drawRoundRect(color, Offset(i * slotW + (slotW - barW) / 2, size.height - h), Size(barW, h), radius)
+          drawRoundRect(color, Offset(x, size.height - wh), Size(barW, wh), radius)
         }
-        val limitY = y(s.limitMs)
-        val label = measurer.measure(formatDuration(s.limitMs), labelStyle)
+        val goalY = size.height * (1f - s.goalMs / Report.DAY_MS.toFloat())
         drawLine(
           c.onSurfaceVariant,
-          Offset(0f, limitY),
-          Offset(size.width - label.size.width - 6.dp.toPx(), limitY),
+          Offset(0f, goalY),
+          Offset(barsW, goalY),
           strokeWidth = 1.5.dp.toPx(),
           pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
         )
-        drawText(label, topLeft = Offset(size.width - label.size.width, limitY - label.size.height / 2))
+        drawText(label, topLeft = Offset(size.width - label.size.width, goalY - label.size.height / 2))
       }
       Spacer(Modifier.height(8.dp))
-      if (period <= 7) {
-        Row(Modifier.fillMaxWidth()) {
-          slots.forEach { day ->
+      if (n <= 7) {
+        Row(Modifier.fillMaxWidth().padding(end = with(androidx.compose.ui.platform.LocalDensity.current) { (measurer.measure(formatDuration(s.goalMs), labelStyle).size.width).toDp() } + 8.dp)) {
+          s.days.forEach { d ->
             Text(
-              day.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
-              style = if (day == today) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
-              color = if (day == today) c.primary else c.onSurfaceVariant,
+              d.date.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
+              style = if (d.partial) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
+              color = if (d.partial) c.primary else c.onSurfaceVariant,
               textAlign = androidx.compose.ui.text.style.TextAlign.Center,
               modifier = Modifier.weight(1f),
             )
@@ -289,7 +297,7 @@ private fun OutChart(s: Report.Summary, period: Int, today: LocalDate) {
         }
       } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-          Text(slots.first().format(DateTimeFormatter.ofPattern("d MMM", locale)), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+          Text(s.days.first().date.format(DateTimeFormatter.ofPattern("d MMM", locale)), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
           Text("Today", style = MaterialTheme.typography.labelLargeEmphasized, color = c.primary)
         }
       }
@@ -301,7 +309,7 @@ private fun OutChart(s: Report.Summary, period: Int, today: LocalDate) {
 @Composable
 private fun DayRow(d: Report.Day, index: Int, count: Int) {
   val c = MaterialTheme.colorScheme
-  val overLimit = d.withinLimit == false
+  val overLimit = d.goalMet == false
   val locale = LocalConfiguration.current.locales[0]
   ListItem(
     onClick = {},
@@ -320,15 +328,15 @@ private fun DayRow(d: Report.Day, index: Int, count: Int) {
       ) {
         when {
           d.partial -> Icon(painterResource(R.drawable.ic_tooth), contentDescription = "Today, so far", tint = c.onSecondaryContainer, modifier = Modifier.size(18.dp))
-          overLimit -> Icon(Icons.Filled.Warning, contentDescription = "Over limit", tint = c.onErrorContainer, modifier = Modifier.size(18.dp))
-          else -> Icon(Icons.Filled.Check, contentDescription = "Within limit", tint = c.onSecondaryContainer, modifier = Modifier.size(18.dp))
+          overLimit -> Icon(Icons.Filled.Warning, contentDescription = "Below goal", tint = c.onErrorContainer, modifier = Modifier.size(18.dp))
+          else -> Icon(Icons.Filled.Check, contentDescription = "Goal met", tint = c.onSecondaryContainer, modifier = Modifier.size(18.dp))
         }
       }
     },
     trailingContent = {
-      Text(formatDuration(d.outMs), style = MaterialTheme.typography.titleMedium, color = if (overLimit) c.error else c.onSurface)
+      Text(formatDuration(d.wornMs), style = MaterialTheme.typography.titleMedium, color = if (overLimit) c.error else c.onSurface)
     },
   ) {
-    Text(if (d.partial) "Today" else d.date.format(DateTimeFormatter.ofPattern("EEE, d MMM", locale)), color = c.onSurface)
+    Text(if (d.partial) "Today, so far" else d.date.format(DateTimeFormatter.ofPattern("EEE, d MMM", locale)), color = c.onSurface)
   }
 }

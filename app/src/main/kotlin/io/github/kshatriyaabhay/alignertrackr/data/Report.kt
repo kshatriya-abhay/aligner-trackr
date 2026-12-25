@@ -4,26 +4,32 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * What goes into the shared wear report. Deliberately coarse: the total time out per day and a
- * summary. It never carries individual removals or their durations.
+ * What goes into the shared wear report and the stats screen. Deliberately coarse: the wear time
+ * per day and a summary. It never carries individual removals or their durations.
  */
 object Report {
   data class Day(
     val date: LocalDate,
     /** Total time the aligners were out that day. */
     val outMs: Long,
+    /** Time worn: the day's length (so far, for today) minus the time out. */
+    val wornMs: Long,
+    /** The most the day can reach: [wornMs] for a past day; for today, worn if they stay in until midnight. */
+    val possibleMs: Long,
     /** Today: the day isn't over, so it's shown "so far" and left out of the summary. */
     val partial: Boolean,
-    /** Null for a partial day. */
-    val withinLimit: Boolean?,
+    /** Whether the time out stayed within the limit (the wear goal was met). Null for a partial day. */
+    val goalMet: Boolean?,
   )
 
   data class Summary(
     val patient: String,
     val days: List<Day>,
     val limitMs: Long,
-    val averageOutMs: Long?,
-    val daysWithin: Int,
+    /** Daily wear goal: 24 hours minus the limit. */
+    val goalMs: Long,
+    val averageWornMs: Long?,
+    val daysMet: Int,
     val fullDays: Int,
     val generatedOn: LocalDate,
     /** The first day the app tracked; earlier days aren't recorded. */
@@ -31,6 +37,8 @@ object Report {
     /** When the patient started wearing aligners, if known: [trackingSince] or earlier. */
     val journeySince: LocalDate?,
   )
+
+  const val DAY_MS = 24 * 3_600_000L
 
   /**
    * The last [days] days up to and including today, but none before [trackingSince] (or, without
@@ -52,16 +60,21 @@ object Report {
     val from = maxOf(today.minusDays(days - 1L), first)
     val list = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.map { day ->
       val partial = day == today
+      val start = DayMath.dayStart(day, zone)
+      // A day's real length: 23 or 25 hours where clocks change.
+      val length = DayMath.dayStart(day.plusDays(1), zone) - start
       val out = DayMath.totalOn(day, sessions, now, zone)
-      Day(day, out, partial, if (partial) null else out <= limitMs)
+      val worn = ((if (partial) now - start else length) - out).coerceAtLeast(0)
+      Day(day, out, worn, (length - out).coerceAtLeast(0), partial, if (partial) null else out <= limitMs)
     }.toList()
     val full = list.filter { !it.partial }
     return Summary(
       patient = patient.trim(),
       days = list,
       limitMs = limitMs,
-      averageOutMs = if (full.isEmpty()) null else full.sumOf { it.outMs } / full.size,
-      daysWithin = full.count { it.withinLimit == true },
+      goalMs = DAY_MS - limitMs,
+      averageWornMs = if (full.isEmpty()) null else full.sumOf { it.wornMs } / full.size,
+      daysMet = full.count { it.goalMet == true },
       fullDays = full.size,
       generatedOn = today,
       trackingSince = first,

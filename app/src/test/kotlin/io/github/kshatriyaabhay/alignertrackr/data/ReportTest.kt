@@ -28,24 +28,35 @@ class ReportTest {
     assertEquals(listOf(today.minusDays(2), today.minusDays(1), today), s.days.map { it.date })
   }
 
-  @Test fun outIsTheDaysTotal() {
+  @Test fun wearTimeIsTheDayMinusTimeOut() {
     val d = Report.summarize("A", sessions, limit, now, zone, 7).days
     assertEquals(90 * min, d[0].outMs)
-    assertEquals(true, d[0].withinLimit)
-    assertEquals(150 * min, d[1].outMs)
-    assertEquals(false, d[1].withinLimit)
-    // Today: 20 minutes out so far; not judged yet.
-    assertEquals(20 * min, d[2].outMs)
-    assertNull(d[2].withinLimit)
+    assertEquals(24 * 60 * min - 90 * min, d[0].wornMs)
+    assertEquals(d[0].wornMs, d[0].possibleMs)
+    assertEquals(true, d[0].goalMet)
+    assertEquals(24 * 60 * min - 150 * min, d[1].wornMs)
+    assertEquals(false, d[1].goalMet)
+    // Today at 10:00 with 20 minutes out: 9h40m worn so far, 23h40m if they stay in. Not judged yet.
+    assertEquals(9 * 60 * min + 40 * min, d[2].wornMs)
+    assertEquals(23 * 60 * min + 40 * min, d[2].possibleMs)
+    assertNull(d[2].goalMet)
   }
 
   @Test fun summaryExcludesToday() {
     val s = Report.summarize("  Alex Doe  ", sessions, limit, now, zone, 7)
     assertEquals("Alex Doe", s.patient)
-    assertEquals(limit, s.limitMs)
-    assertEquals(120 * min, s.averageOutMs) // (1h30m + 2h30m) / 2
-    assertEquals(1, s.daysWithin)
+    assertEquals(22 * 60 * min, s.goalMs)
+    assertEquals(22 * 60 * min, s.averageWornMs) // 24h minus the average of 1h30m and 2h30m out
+    assertEquals(1, s.daysMet)
     assertEquals(2, s.fullDays)
+  }
+
+  @Test fun aDayWhenClocksChangeHasItsRealLength() {
+    val berlin = ZoneId.of("Europe/Berlin")
+    val day = LocalDate.of(2026, 10, 25) // 25 hours long
+    val start = day.atStartOfDay(berlin).toInstant().toEpochMilli()
+    val d = Report.summarize("A", listOf(Session(start + 3_600_000, start + 2 * 3_600_000)), limit, start + 3 * Report.DAY_MS, berlin, 7).days.first()
+    assertEquals(24 * 60 * min, d.wornMs)
   }
 
   @Test fun startsAtTrackingStartNotJourneyStart() {
@@ -67,7 +78,7 @@ class ReportTest {
 
   @Test fun noFullDaysYet() {
     val s = Report.summarize("A", listOf(Session(at(today, 8), at(today, 8, 5))), limit, now, zone, 7)
-    assertNull(s.averageOutMs)
+    assertNull(s.averageWornMs)
     assertEquals(0, s.fullDays)
   }
 

@@ -9,7 +9,7 @@ An Android app that tracks how long your clear aligners are out of your mouth ea
 </p>
 
 <p>
-  <img src="docs/screenshots/report.png" width="500" alt="A PDF wear report for a sample patient: when they started wearing aligners and when tracking began, the daily limit, average time out, days within the limit, a chart and a table of time out per day">
+  <img src="docs/screenshots/report.png" width="500" alt="A PDF wear report for a sample patient: when they started wearing aligners and when tracking began, the daily wear goal, average wear time, days the goal was met, a chart and a table of wear time per day">
 </p>
 
 - A running total of out-of-tray time that resets at local midnight. A removal that crosses midnight is split between the two days.
@@ -19,7 +19,7 @@ An Android app that tracks how long your clear aligners are out of your mouth ea
 - A Live Update while the aligners are out (Android 16+): a status bar chip counting down to the limit, then up past it, plus a progress bar on the lock screen and at the top of the shade, with an "Aligners in" button.
 - Today's removals, which you can edit or delete, and a way to add a removal you forgot to time.
 - Detailed stats for the last 7, 14 or 30 days, which double as a preview of the wear report.
-- A shareable PDF wear report for your orthodontist: patient name, when the aligners started and when tracking began, the total time out per day for 7, 14 or 30 days, a chart against the daily limit, and a summary. It never includes individual removals.
+- A shareable PDF wear report for your orthodontist: patient name, when the aligners started and when tracking began, the wear time per day for 7, 14 or 30 days, a chart against the daily goal (24 hours minus your limit), and a summary. It never includes individual removals.
 - A welcome screen: begin your aligner journey (today, an earlier day or a future one, and you can change it later), or look around first and begin tracking when you're ready.
 - Material 3 Expressive design, using the colors from your wallpaper.
 

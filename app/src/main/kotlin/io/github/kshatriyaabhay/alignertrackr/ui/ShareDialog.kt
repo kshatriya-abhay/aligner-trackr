@@ -46,7 +46,7 @@ fun ShareDialog(initialName: String, onDismiss: () -> Unit, initialDays: Int = 7
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
-          "Time out per day. Individual removals aren't included.",
+          "Wear time per day. Individual removals aren't included.",
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
