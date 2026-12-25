@@ -62,6 +62,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -234,6 +235,10 @@ private fun WearChart(s: Report.Summary, modifier: Modifier = Modifier) {
   LaunchedEffect(n, s.days.firstOrNull()?.date) { grow.snapTo(0f); grow.animateTo(1f, spec) }
   val locale = LocalConfiguration.current.locales[0]
   val below = s.days.count { it.goalMet == false }
+  // Dark themes' error color is pale, and next to a pink or orange primary it reads as the same
+  // color: there, below-goal bars use a strong red (error palette, tone 60) instead.
+  val dark = c.surface.luminance() < 0.5f
+  val belowColor = if (dark) Color(0xFFFF5449) else c.error
   var selected by remember(n, s.days.firstOrNull()?.date) { mutableIntStateOf(n - 1) }
   val sel = s.days.getOrNull(selected)
   // Bars stop short of the goal's label on the right.
@@ -251,7 +256,7 @@ private fun WearChart(s: Report.Summary, modifier: Modifier = Modifier) {
           Text(
             formatDuration(sel.wornMs),
             style = MaterialTheme.typography.headlineSmallEmphasized,
-            color = if (sel.goalMet == false) c.error else c.onSurface,
+            color = if (sel.goalMet == false) belowColor else c.onSurface,
           )
           Spacer(Modifier.width(8.dp))
           Text(
@@ -288,14 +293,11 @@ private fun WearChart(s: Report.Summary, modifier: Modifier = Modifier) {
           val x = i * slotW + (slotW - barW) / 2
           if (d.partial) {
             val ph = h(d.possibleMs)
-            val faint = if (d.possibleMs < s.goalMs) c.error else c.primary
+            val faint = if (d.possibleMs < s.goalMs) belowColor else c.primary
             drawRoundRect(faint.copy(alpha = 0.16f), Offset(x, size.height - ph), Size(barW, ph), radius)
           }
           val wh = maxOf(h(d.wornMs), 2.dp.toPx())
-          val color = when (d.goalMet) {
-            false -> c.error
-            else -> c.primary
-          }
+          val color = if (d.goalMet == false) belowColor else c.primary
           drawRoundRect(color, Offset(x, size.height - wh), Size(barW, wh), radius)
         }
         val goalY = size.height * (1f - s.goalMs / Report.DAY_MS.toFloat())

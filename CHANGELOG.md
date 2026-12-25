@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1
 
 - **Welcome screen.** Begin your aligner journey, or get familiar with the app first: everything works, and a Begin tracking button starts fresh when you're ready (it clears what you logged while exploring). Installs updated from 1.0 see it too, and keep their removals when they begin.
 - **Start date.** Tell the app when you started wearing aligners: today, an earlier day, or a future one. Change it any time under Your aligners. Stats and reports count from that day, or from when the app began tracking if that's later.

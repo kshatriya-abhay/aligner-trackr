@@ -3,9 +3,13 @@
 An Android app that tracks how long your clear aligners are out of your mouth each day.
 
 <p>
-  <img src="docs/screenshots/main.png" width="250" alt="The timer while the aligners are out: 50 minutes out today, 1 hour 9 minutes left of the 2-hour limit">
-  <img src="docs/screenshots/week.png" width="250" alt="Today's removals, the last 7 days as a bar chart with one day over the limit in red, and the daily limit setting">
-  <img src="docs/screenshots/widget.png" width="250" alt="The home screen widget showing the aligners out, the running total, time left and a Put in button">
+  <img src="docs/screenshots/main.gif" width="250" alt="The timer while the aligners are out, ticking, in light and then dark mode: 1 hour 24 minutes out today and 35 minutes left of the 2-hour limit, with 3 removals today and 6 of 7 days on track">
+  <img src="docs/screenshots/stats.gif" width="250" alt="Detailed stats for the last 7 days in light and then dark mode: 22 hours 16 minutes worn on average, the goal met on 5 of 6 days, and a chart of wear time per day against the 22-hour goal with one day below it in red">
+  <img src="docs/screenshots/widget.gif" width="250" alt="The Live Update opened from its status bar chip above the home screen widget, both counting, in dark and then light mode">
+</p>
+
+<p>
+  <img src="docs/screenshots/status-bar.gif" width="400" alt="The status bar while the aligners are out: a chip with a tooth counts down the time left before the daily limit">
 </p>
 
 <p>
