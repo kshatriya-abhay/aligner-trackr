@@ -69,6 +69,8 @@ object Tracker {
     val today = today(context)
     TimerWidget.updateAll(context, today)
     updateNotification(context, today)
+    // At midnight the total resets: yesterday's "time to put them back" alert no longer applies.
+    if (!today.overLimit) clearLimitAlert(context)
     scheduleAlarms(context, today)
   }
 

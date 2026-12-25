@@ -26,11 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.kshatriyaabhay.alignertrackr.data.DayMath
 import io.github.kshatriyaabhay.alignertrackr.data.Session
 import io.github.kshatriyaabhay.alignertrackr.data.formatDuration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZonedDateTime
 
 /**
  * Fix a mistake: move a session's start or end, delete it, or (with [initial] null) log one you
@@ -85,7 +85,8 @@ fun SessionDialog(
       initial = current,
       onDismiss = { picking = null },
       onPick = { h, m ->
-        val picked = withTime(current, h, m)
+        val zone = ZoneId.systemDefault()
+        val picked = DayMath.placeTime(current, h, m, now, zone, after = if (which == "end") start else null)
         if (which == "start") start = picked else end = picked
         picking = null
       },
@@ -117,12 +118,6 @@ private fun TimeDialog(initial: Long, onDismiss: () -> Unit, onPick: (Int, Int) 
     confirmButton = { TextButton(onClick = { onPick(state.hour, state.minute) }) { Text("OK") } },
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
   )
-}
-
-/** Same calendar day as [base], at the picked time. */
-private fun withTime(base: Long, hour: Int, minute: Int): Long {
-  val z: ZonedDateTime = Instant.ofEpochMilli(base).atZone(ZoneId.systemDefault())
-  return z.withHour(hour).withMinute(minute).withSecond(0).withNano(0).toInstant().toEpochMilli()
 }
 
 @Composable

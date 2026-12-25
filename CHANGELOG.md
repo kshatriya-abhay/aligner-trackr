@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Removals across midnight can be logged and edited.** Typing in 23:30 just after midnight means last night, and a put-back time earlier than the take-out time means the next morning. Before, the time stayed on the same day and the dialog called it invalid.
+- **Yesterday's limit alert clears at midnight**, when the daily total starts again, instead of staying in the notification shade.
+
 ## 1.1
 
 - **Welcome screen.** Begin your aligner journey, or get familiar with the app first: everything works, and a Begin tracking button starts fresh when you're ready (it clears what you logged while exploring). Installs updated from 1.0 see it too, and keep their removals when they begin.

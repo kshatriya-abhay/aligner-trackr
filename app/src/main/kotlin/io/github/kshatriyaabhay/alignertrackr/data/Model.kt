@@ -61,6 +61,18 @@ object DayMath {
   }
 
   fun nextMidnight(now: Long, zone: ZoneId): Long = dayStart(dayOf(now, zone).plusDays(1), zone)
+
+  /**
+   * A time picked on a clock face, put on the right day. It starts on [base]'s day, moves to the
+   * next day if it must come after [after] (an end after its start, across midnight), and moves
+   * back a day if that puts it in the future (23:30 picked at 00:20 means last night).
+   */
+  fun placeTime(base: Long, hour: Int, minute: Int, now: Long, zone: ZoneId, after: Long? = null): Long {
+    var t = Instant.ofEpochMilli(base).atZone(zone).withHour(hour).withMinute(minute).withSecond(0).withNano(0)
+    if (after != null && t.toInstant().toEpochMilli() <= after) t = t.plusDays(1)
+    if (t.toInstant().toEpochMilli() > now) t = t.minusDays(1)
+    return t.toInstant().toEpochMilli()
+  }
 }
 
 fun formatDuration(ms: Long, seconds: Boolean = false): String {

@@ -35,6 +35,21 @@ class DayMathTest {
     assertEquals(10 * min, DayMath.totalOn(day, sessions, at(day, 0, 10), zone))
   }
 
+  @Test fun pickedStartInTheFutureMeansLastNight() {
+    // At 00:20, a removal typed in as starting at 23:30 began yesterday.
+    assertEquals(at(day.minusDays(1), 23, 30), DayMath.placeTime(at(day, 0, 5), 23, 30, at(day, 0, 20), zone))
+  }
+
+  @Test fun pickedEndBeforeTheStartMeansAfterMidnight() {
+    val start = at(day.minusDays(1), 23, 30)
+    assertEquals(at(day, 0, 15), DayMath.placeTime(at(day.minusDays(1), 23, 45), 0, 15, at(day, 9), zone, after = start))
+  }
+
+  @Test fun pickedTimesStayOnTheirDayOtherwise() {
+    assertEquals(at(day, 8), DayMath.placeTime(at(day, 9), 8, 0, at(day, 12), zone))
+    assertEquals(at(day, 10), DayMath.placeTime(at(day, 9, 30), 10, 0, at(day, 12), zone, after = at(day, 9)))
+  }
+
   @Test fun dstDayIsHandled() {
     val dst = LocalDate.of(2026, 3, 8) // 23-hour day in New York
     val sessions = listOf(Session(at(dst, 1, 30), at(dst, 3, 30)))
