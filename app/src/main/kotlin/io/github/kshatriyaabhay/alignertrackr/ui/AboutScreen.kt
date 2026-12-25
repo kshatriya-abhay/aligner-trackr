@@ -67,18 +67,17 @@ fun LazyListScope.aboutSection(onAbout: () -> Unit) {
       onClick = onAbout,
       shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
       colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-      supportingContent = { Text("Version, source code, privacy and licenses") },
     ) { Text("About") }
   }
 }
 
 @Composable
-private fun Row(index: Int, count: Int, title: String, detail: String, onClick: () -> Unit) {
+private fun Row(index: Int, count: Int, title: String, detail: String?, onClick: () -> Unit) {
   ListItem(
     onClick = onClick,
     shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    supportingContent = { Text(detail) },
+    supportingContent = detail?.let { { Text(it) } },
   ) { Text(title) }
 }
 
@@ -127,7 +126,7 @@ fun AboutScreen(onBack: () -> Unit) {
           modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp),
         )
       }
-      item { Row(0, 2, "Source code", "Open source under the MIT License, on GitHub") { uris.openUri(SOURCE_URL) } }
+      item { Row(0, 2, "Source code", "MIT License · GitHub") { uris.openUri(SOURCE_URL) } }
       item { Row(1, 2, "Privacy", "Your data stays on this phone") { uris.openUri(PRIVACY_URL) } }
       item {
         Text(
@@ -139,13 +138,13 @@ fun AboutScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         SectionHeaderText("Open-source licenses")
         Text(
-          "Aligner Trackr is built with these open-source libraries, all under the Apache License 2.0. Both licenses are below.",
+          "All under the Apache License 2.0.",
           style = MaterialTheme.typography.bodyMedium,
           modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp),
         )
       }
       Licenses.libraries.forEachIndexed { i, lib ->
-        item { Row(i, Licenses.libraries.size, lib.name, "Apache License 2.0") { uris.openUri(lib.url) } }
+        item { Row(i, Licenses.libraries.size, lib.name, null) { uris.openUri(lib.url) } }
       }
       licenseText("MIT License", mit)
       licenseText("Apache License 2.0", apache)

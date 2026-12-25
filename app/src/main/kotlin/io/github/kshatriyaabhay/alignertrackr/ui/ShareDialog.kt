@@ -33,9 +33,9 @@ private val RANGES = listOf(7, 14, 30)
 
 /** Asks for the patient's name (required) and the period, then hands back what to share. */
 @Composable
-fun ShareDialog(initialName: String, onDismiss: () -> Unit, onShare: (name: String, days: Int) -> Unit) {
+fun ShareDialog(initialName: String, onDismiss: () -> Unit, initialDays: Int = 7, onShare: (name: String, days: Int) -> Unit) {
   var name by remember { mutableStateOf(initialName) }
-  var days by remember { mutableIntStateOf(7) }
+  var days by remember { mutableIntStateOf(initialDays) }
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { if (initialName.isEmpty()) focus.requestFocus() }
   val valid = name.isNotBlank()
@@ -46,7 +46,7 @@ fun ShareDialog(initialName: String, onDismiss: () -> Unit, onShare: (name: Stri
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
-          "A PDF with worn time per day and a summary. Individual removals aren't included.",
+          "Time out per day. Individual removals aren't included.",
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

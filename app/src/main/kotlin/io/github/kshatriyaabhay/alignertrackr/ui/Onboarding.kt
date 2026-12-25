@@ -86,7 +86,7 @@ fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, alarmMinutes: Int, 
       Text("Welcome to Aligner Trackr", style = MaterialTheme.typography.headlineMediumEmphasized, textAlign = TextAlign.Center)
       Spacer(Modifier.height(12.dp))
       Text(
-        "Track how long your aligners are out each day, stay under your daily limit, and share a wear report with your orthodontist.",
+        "Track time out, stay under your daily limit, and share reports with your orthodontist.",
         style = MaterialTheme.typography.bodyLarge,
         color = c.onSurfaceVariant,
         textAlign = TextAlign.Center,
@@ -94,7 +94,7 @@ fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, alarmMinutes: Int, 
       if (loggedSince != null) {
         Spacer(Modifier.height(12.dp))
         Text(
-          "The removals you've logged since ${loggedSince.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))} are kept when you begin.",
+          "Your removals since ${loggedSince.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))} are kept.",
           style = MaterialTheme.typography.bodyMedium,
           color = c.onSurfaceVariant,
           textAlign = TextAlign.Center,
@@ -115,7 +115,7 @@ fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, alarmMinutes: Int, 
       ) { Text("Get familiar with the app", style = MaterialTheme.typography.titleMedium) }
       Spacer(Modifier.height(8.dp))
       Text(
-        "Try everything out first. Nothing counts until you begin tracking.",
+        "Nothing counts until you begin.",
         style = MaterialTheme.typography.bodySmall,
         color = c.onSurfaceVariant,
         textAlign = TextAlign.Center,
@@ -161,7 +161,7 @@ private fun AlarmSetupDialog(initialMinutes: Int, onDismiss: () -> Unit, onDone:
     title = { Text("Remind you to put them back in?") },
     text = {
       Column {
-        Text("An alarm rings this long after you take your aligners out, with a \"10 more mins\" button. A meal usually takes about 30 minutes, and brushing about 15.")
+        Text("Rings this long after you take them out. A meal takes about 30 min, brushing about 15.")
         Spacer(Modifier.height(16.dp))
         androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
           Text(
@@ -179,7 +179,7 @@ private fun AlarmSetupDialog(initialMinutes: Int, onDismiss: () -> Unit, onDone:
         }
         Spacer(Modifier.height(8.dp))
         Text(
-          "Android will ask to allow notifications next, so the alarm can ring. You can change this any time.",
+          "Next, allow notifications so it can ring.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -202,9 +202,8 @@ fun UpcomingBanner(start: LocalDate, today: LocalDate) {
         style = MaterialTheme.typography.titleMediumEmphasized,
         color = c.onTertiaryContainer,
       )
-      Spacer(Modifier.height(4.dp))
       Text(
-        "On ${start.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}. Until then, nothing counts toward your stats or reports.",
+        start.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
         style = MaterialTheme.typography.bodyMedium,
         color = c.onTertiaryContainer,
       )
@@ -220,9 +219,8 @@ fun ExploreBanner(today: LocalDate, alarmMinutes: Int, onBegin: (Begin) -> Unit)
   Surface(shape = MaterialTheme.shapes.extraLarge, color = c.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
     Column(Modifier.padding(20.dp)) {
       Text("You're exploring", style = MaterialTheme.typography.titleMediumEmphasized, color = c.onTertiaryContainer)
-      Spacer(Modifier.height(4.dp))
       Text(
-        "Try anything you like. When you're ready, begin tracking to start fresh.",
+        "Nothing counts until you begin.",
         style = MaterialTheme.typography.bodyMedium,
         color = c.onTertiaryContainer,
       )
@@ -270,10 +268,10 @@ fun StartDateDialog(
     title = { Text(title) },
     text = {
       Column {
-        Text("When did you start wearing your aligners, or when will you?")
+        Text("When do your aligners start?")
         if (clearsRecords) {
           Spacer(Modifier.height(8.dp))
-          Text("Everything you've logged while exploring will be cleared.", color = MaterialTheme.colorScheme.error)
+          Text("What you logged while exploring will be cleared.", color = MaterialTheme.colorScheme.error)
         }
         Spacer(Modifier.height(12.dp))
         Column(Modifier.selectableGroup()) {
@@ -285,9 +283,9 @@ fun StartDateDialog(
         }
         val note = when {
           chosen == null || chosen == begunOn -> null
-          chosen.isAfter(today) -> "Tracking starts on ${chosen.format(fmt)}. Until then, nothing counts toward your stats or reports."
-          chosen.isBefore(begunOn) -> "Days before ${begunOn.format(fmt)} weren't tracked. Your report will show both dates."
-          else -> "Your stats and reports will count from ${chosen.format(fmt)}."
+          chosen.isAfter(today) -> "Nothing counts until then."
+          chosen.isBefore(begunOn) -> "Days before ${begunOn.format(fmt)} weren't tracked."
+          else -> null
         }
         if (note != null) {
           Spacer(Modifier.height(8.dp))

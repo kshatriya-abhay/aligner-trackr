@@ -6,10 +6,10 @@ package io.github.kshatriyaabhay.alignertrackr.data
  * until the app is opened again. Using a feature retires its hint too.
  */
 enum class Hint(val text: String) {
-  WHATS_NEW("New: a put-back alarm, your aligner start date, and wear reports that show the time out each day."),
-  ADD_MISSED("Forgot to time a removal? Tap + to add it afterwards."),
-  EDIT_ROW("Tap a removal to change its times or delete it."),
-  SHARE_REPORT("Share a wear report with your orthodontist from the share button at the top."),
+  WHATS_NEW("New: a put-back alarm, your start date, and detailed stats."),
+  ADD_MISSED("Forgot to time one? Tap + to add it."),
+  EDIT_ROW("Tap a removal to edit or delete it."),
+  SHARE_REPORT("Share a wear report with your orthodontist from the top bar."),
 }
 
 /** Which hint to show now, if any: the first one that applies and hasn't been seen. */

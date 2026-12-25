@@ -183,7 +183,7 @@ upgrade() {
   launch_all || return 1
   cold || return 1
   if ui has "Begin aligner journey"; then
-    ui has "The removals you've logged" || { echo "The welcome screen doesn't offer to keep the removals logged with $FROM_TAG"; return 1; }
+    ui has "Your removals since" || { echo "The welcome screen doesn't offer to keep the removals logged with $FROM_TAG"; return 1; }
     onboard || return 1
   fi
   ui has "removal" || { echo "The removal logged with $FROM_TAG is gone after the upgrade"; return 1; }

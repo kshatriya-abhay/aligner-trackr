@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Close
@@ -77,11 +78,10 @@ import io.github.kshatriyaabhay.alignertrackr.data.formatDuration
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.TextStyle
 import java.util.Date
 
 @Composable
-fun MainScreen(onAbout: () -> Unit) {
+fun MainScreen(onAbout: () -> Unit, onStats: () -> Unit) {
   val context = LocalContext.current
   val store = remember { TrackerStore(context) }
   val state by remember { store.changes() }.collectAsStateWithLifecycle(store.read())
@@ -127,7 +127,6 @@ fun MainScreen(onAbout: () -> Unit) {
     topBar = {
       LargeFlexibleTopAppBar(
         title = { Text("Aligner Trackr") },
-        subtitle = { Text(today.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM"))) },
         actions = {
           androidx.compose.material3.IconButton(onClick = {
             val since = state.trackingSince
@@ -192,7 +191,7 @@ fun MainScreen(onAbout: () -> Unit) {
         }
         HintFor(Hint.ADD_MISSED, Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
-        StatTiles(todaySessions, all, now, zone, state.limitMs, state.trackingSince)
+        StatTiles(todaySessions.size, all, now, zone, state.limitMs, state.trackingSince)
         Spacer(Modifier.height(28.dp))
       }
 
@@ -208,8 +207,7 @@ fun MainScreen(onAbout: () -> Unit) {
       item {
         Spacer(Modifier.height(24.dp))
         HintFor(Hint.SHARE_REPORT, Modifier.padding(bottom = 16.dp))
-        SectionHeader("Last 7 days")
-        WeekChart(all, now, zone, state.limitMs, state.trackingSince)
+        StatsButton(onStats)
         Spacer(Modifier.height(24.dp))
         SectionHeader("Daily limit")
         var warningDismissed by remember { mutableStateOf(store.limitWarningDismissed()) }
@@ -316,14 +314,6 @@ private fun TimerHero(state: TrackerState, total: Long, now: Long) {
         style = MaterialTheme.typography.bodyLarge,
         color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
       )
-      if (state.runningSince != null) {
-        Spacer(Modifier.height(4.dp))
-        Text(
-          "since ${clock(state.runningSince)}",
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
     }
   }
 }
@@ -384,10 +374,9 @@ private fun TimerControls(running: Boolean, onToggle: () -> Unit, onAdd: () -> U
   }
 }
 
-/** Today at a glance, in expressive shapes: number of removals, longest one, days under the limit this week. */
+/** Today at a glance, in expressive shapes: removals today, and days under the limit this week. */
 @Composable
-private fun StatTiles(today: List<Session>, all: List<Session>, now: Long, zone: ZoneId, limitMs: Long, trackingSince: LocalDate?) {
-  val longest = today.maxOfOrNull { it.endOr(now) - it.start } ?: 0L
+private fun StatTiles(removals: Int, all: List<Session>, now: Long, zone: ZoneId, limitMs: Long, trackingSince: LocalDate?) {
   val day = DayMath.dayOf(now, zone)
   // Only count days since tracking began, so a fresh start doesn't claim a perfect week. While
   // exploring there's no tracking start: count from the first removal.
@@ -395,10 +384,9 @@ private fun StatTiles(today: List<Session>, all: List<Session>, now: Long, zone:
   val tracked = first?.let { (java.time.temporal.ChronoUnit.DAYS.between(it, day) + 1).coerceIn(0, 7) } ?: 0L
   val underLimit = (0L until tracked).count { DayMath.totalOn(day.minusDays(it), all, now, zone) < limitMs }
   val c = MaterialTheme.colorScheme
-  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    StatTile("${today.size}", if (today.size == 1) "removal" else "removals", MaterialShapes.Cookie9Sided, c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f))
-    StatTile(if (longest > 0) formatDuration(longest) else "–", "longest", MaterialShapes.Clover4Leaf, c.tertiaryContainer, c.onTertiaryContainer, Modifier.weight(1f))
-    StatTile(if (tracked > 0) "$underLimit/$tracked" else "–", "days on track", MaterialShapes.SoftBurst, c.secondaryContainer, c.onSecondaryContainer, Modifier.weight(1f))
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)) {
+    StatTile("$removals", if (removals == 1) "removal" else "removals", MaterialShapes.Cookie9Sided, c.primaryContainer, c.onPrimaryContainer, Modifier.size(136.dp))
+    StatTile(if (tracked > 0) "$underLimit/$tracked" else "–", "days on track", MaterialShapes.SoftBurst, c.secondaryContainer, c.onSecondaryContainer, Modifier.size(136.dp))
   }
 }
 
@@ -438,11 +426,6 @@ private fun EmptyState() {
       Box(Modifier.size(18.dp).align(Alignment.BottomStart).clip(MaterialShapes.Sunny.toShape()).background(c.primaryContainer))
     }
     Text("All in so far today", style = MaterialTheme.typography.titleMediumEmphasized)
-    Text(
-      "Tap Take aligners out when you remove them.",
-      style = MaterialTheme.typography.bodyMedium,
-      color = c.onSurfaceVariant,
-    )
   }
 }
 
@@ -494,73 +477,11 @@ private fun SessionRow(s: Session, now: Long, index: Int, count: Int, onClick: (
 }
 
 @Composable
-private fun WeekChart(sessions: List<Session>, now: Long, zone: ZoneId, limitMs: Long, trackingSince: LocalDate?) {
-  val today = DayMath.dayOf(now, zone)
-  val days = (6 downTo 0).map { today.minusDays(it.toLong()) }
-  // Days before tracking began (or a future start) are left empty: they don't count.
-  val totals = days.map { if (trackingSince != null && it.isBefore(trackingSince)) 0L else DayMath.totalOn(it, sessions, now, zone) }
-  val max = maxOf(limitMs, totals.maxOrNull() ?: 0L).toFloat()
-
-  Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-    Row(
-      Modifier.fillMaxWidth().height(180.dp).padding(16.dp),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      days.zip(totals).forEach { (day, total) ->
-        DayBar(day, total, total / max, total >= limitMs, day == today, Modifier.weight(1f))
-      }
-    }
-  }
-}
-
-@Composable
-private fun DayBar(day: LocalDate, total: Long, fraction: Float, over: Boolean, isToday: Boolean, modifier: Modifier) {
-  val animated by animateFloatAsState(fraction.coerceIn(0.02f, 1f), MaterialTheme.motionScheme.slowSpatialSpec())
-  Column(modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-    Text(
-      if (total > 0) formatDuration(total).replace(" ", "") else "–",
-      style = MaterialTheme.typography.labelSmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      maxLines = 1,
-    )
-    Spacer(Modifier.height(4.dp))
-    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-      Box(
-        Modifier
-          .fillMaxWidth()
-          .fillMaxHeight(animated)
-          .clip(RoundedCornerShape(12.dp))
-          .background(
-            when {
-              over -> MaterialTheme.colorScheme.error
-              isToday -> MaterialTheme.colorScheme.primary
-              else -> MaterialTheme.colorScheme.secondary
-            },
-          ),
-      )
-    }
-    Spacer(Modifier.height(6.dp))
-    Text(
-      day.dayOfWeek.getDisplayName(TextStyle.NARROW, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
-      style = if (isToday) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
-      color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-  }
-}
-
-@Composable
 private fun LimitSetting(minutes: Int, warningDismissed: Boolean, onDismissWarning: () -> Unit, onChange: (Int) -> Unit) {
   Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
    Column {
     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) {
-        Text(formatDuration(minutes * 60_000L), style = MaterialTheme.typography.headlineMediumEmphasized)
-        Text(
-          "out of the tray per day",
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+      Text(formatDuration(minutes * 60_000L), style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.weight(1f))
       FilledTonalIconButton(
         onClick = { onChange(minutes - 15) },
         enabled = minutes > 15,
@@ -606,21 +527,22 @@ private fun PutBackAlarmRow(alarmAt: Long?, minutes: Int, now: Long, onChange: (
     Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp, end = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-    Spacer(Modifier.width(8.dp))
-    Text(
-      if (pending) "Alarm at ${clock(alarmAt!!)}" else "No put-back alarm",
-      style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.weight(1f),
-    )
     if (pending) {
+      Icon(Icons.Filled.Notifications, contentDescription = "Put-back alarm", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+      Spacer(Modifier.width(8.dp))
+      Text(clock(alarmAt!!), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
       androidx.compose.material3.TextButton(onClick = { onChange(null) }) { Text("Cancel") }
     } else {
+      Spacer(Modifier.weight(1f))
       androidx.compose.material3.TextButton(onClick = {
         warnIfAlarmsInexact(context)
         onChange(System.currentTimeMillis() + minutes * 60_000L)
-      }) { Text("Ring in ${formatDuration(minutes * 60_000L)}") }
+      }) {
+        Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Alarm in ${formatDuration(minutes * 60_000L)}")
+      }
+      Spacer(Modifier.weight(1f))
     }
   }
 }
@@ -635,14 +557,7 @@ private fun AlarmSetting(on: Boolean, minutes: Int, onToggle: (Boolean) -> Unit,
   Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-          Text("Ring when I take them out", style = MaterialTheme.typography.titleMedium)
-          Text(
-            "An alarm with a ${SNOOZE_LABEL} button, so a meal doesn't turn into an hour.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
+        Text("Ring after each removal", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
         androidx.compose.material3.Switch(
           checked = on,
@@ -651,27 +566,27 @@ private fun AlarmSetting(on: Boolean, minutes: Int, onToggle: (Boolean) -> Unit,
       }
       Spacer(Modifier.height(12.dp))
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-          Text(formatDuration(minutes * 60_000L), style = MaterialTheme.typography.headlineMediumEmphasized)
-          Text("after taking them out", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(
+          formatDuration(minutes * 60_000L),
+          style = MaterialTheme.typography.headlineMediumEmphasized,
+          color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.weight(1f),
+        )
         FilledTonalIconButton(
           onClick = { onMinutes(minutes - 5) },
-          enabled = minutes > 5,
+          enabled = on && minutes > 5,
           shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
         ) { Text("−", style = MaterialTheme.typography.titleLarge) }
         Spacer(Modifier.width(8.dp))
         FilledTonalIconButton(
           onClick = { onMinutes(minutes + 5) },
-          enabled = minutes < 180,
+          enabled = on && minutes < 180,
           shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
         ) { Icon(Icons.Filled.Add, contentDescription = "Alarm 5 minutes later") }
       }
     }
   }
 }
-
-private val SNOOZE_LABEL = "\"${Tracker.SNOOZE_MINUTES} more mins\""
 
 /**
  * The app holds USE_EXACT_ALARM, which grants "Alarms & reminders" without asking, so this
@@ -699,8 +614,14 @@ private fun JourneyRow(journey: LocalDate, today: LocalDate, begunOn: LocalDate,
     onClick = { editing = true },
     shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    supportingContent = { Text(if (days >= 0) "Day ${days + 1} · tap to change" else "Starts in ${-days} ${if (days == -1L) "day" else "days"} · tap to change") },
-  ) { Text(if (days >= 0) "Started on ${journey.format(fmt)}" else "Starting on ${journey.format(fmt)}") }
+    trailingContent = {
+      Text(
+        if (days >= 0) "Day ${days + 1}" else "In ${-days} ${if (days == -1L) "day" else "days"}",
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+      )
+    },
+  ) { Text(if (days >= 0) "Started ${journey.format(fmt)}" else "Starts ${journey.format(fmt)}") }
   if (editing) {
     StartDateDialog(
       begunOn = begunOn,
@@ -711,6 +632,22 @@ private fun JourneyRow(journey: LocalDate, today: LocalDate, begunOn: LocalDate,
       onDismiss = { editing = false },
       onConfirm = { onChange(it); editing = false },
     )
+  }
+}
+
+/** Opens the stats screen: the last days in detail, and a preview of the wear report. */
+@Composable
+private fun StatsButton(onClick: () -> Unit) {
+  val c = MaterialTheme.colorScheme
+  Surface(onClick = onClick, shape = RoundedCornerShape(28.dp), color = c.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+      Box(Modifier.size(48.dp).clip(MaterialShapes.Cookie4Sided.toShape()).background(c.secondary), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_bar_chart), contentDescription = null, tint = c.onSecondary)
+      }
+      Spacer(Modifier.width(16.dp))
+      Text("Detailed stats", style = MaterialTheme.typography.titleLargeEmphasized, color = c.onSecondaryContainer, modifier = Modifier.weight(1f))
+      Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = c.onSecondaryContainer)
+    }
   }
 }
 

@@ -23,6 +23,7 @@ import io.github.kshatriyaabhay.alignertrackr.data.DayMath
 import io.github.kshatriyaabhay.alignertrackr.data.Mode
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
 import io.github.kshatriyaabhay.alignertrackr.ui.AboutScreen
+import io.github.kshatriyaabhay.alignertrackr.ui.StatsScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.WelcomeScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.warnIfAlarmsInexact
 import java.time.ZoneId
@@ -62,13 +63,16 @@ class MainActivity : ComponentActivity() {
           )
           return@AlignerTrackrTheme
         }
-        var about by rememberSaveable { mutableStateOf(false) }
+        var screen by rememberSaveable { mutableStateOf("main") }
         // Keeps each screen's saved state (the main screen's scroll position) while it's hidden.
         val saved = rememberSaveableStateHolder()
-        AnimatedContent(about, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { showAbout ->
-          saved.SaveableStateProvider(showAbout) {
-            if (showAbout) AboutScreen(onBack = { about = false })
-            else MainScreen(onAbout = { about = true })
+        AnimatedContent(screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { shown ->
+          saved.SaveableStateProvider(shown) {
+            when (shown) {
+              "about" -> AboutScreen(onBack = { screen = "main" })
+              "stats" -> StatsScreen(onBack = { screen = "main" })
+              else -> MainScreen(onAbout = { screen = "about" }, onStats = { screen = "stats" })
+            }
           }
         }
       }
