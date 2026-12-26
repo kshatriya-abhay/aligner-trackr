@@ -237,8 +237,10 @@ fun MainScreen(onAbout: () -> Unit, onStats: () -> Unit) {
       initial = null,
       now = now,
       onDismiss = { adding = false },
-      onSave = { new -> store.add(new); Tracker.sync(context); adding = false },
+      // Left without an end, it's a removal still going on: the timer starts from its start.
+      onSave = { new -> if (new.end == null) store.start(new.start) else store.add(new); Tracker.sync(context); adding = false },
       onDelete = null,
+      canStillBeOut = !state.isRunning,
     )
   }
 }

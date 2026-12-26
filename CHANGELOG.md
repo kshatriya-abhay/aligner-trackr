@@ -1,9 +1,13 @@
 # Changelog
 
+## 1.3
+
+- **Forgot to start the timer?** Tap + and turn on Still out: the timer starts from when you took them out, as if you'd tapped Take aligners out then.
+- **The widget keeps the right numbers while your aligners are in.** After the phone sat idle, the home screen could redraw it with the time out and time left drifting by however long it had been, until you opened the app.
+
 ## 1.2
 
 - **Removals across midnight can be logged and edited.** Typing in 23:30 just after midnight means last night, and a put-back time earlier than the take-out time means the next morning. Before, the time stayed on the same day and the dialog called it invalid.
-- **The widget keeps the right numbers while your aligners are in.** After the phone sat idle, the home screen could redraw it with the time out and time left drifting by however long it had been, until you opened the app.
 - **Yesterday's limit alert clears at midnight**, when the daily total starts again, instead of staying in the notification shade.
 
 ## 1.1

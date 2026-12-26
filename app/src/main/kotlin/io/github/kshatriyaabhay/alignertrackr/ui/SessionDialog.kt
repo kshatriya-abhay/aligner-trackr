@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -24,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.kshatriyaabhay.alignertrackr.data.DayMath
@@ -34,7 +37,8 @@ import java.time.ZoneId
 
 /**
  * Fix a mistake: move a session's start or end, delete it, or (with [initial] null) log one you
- * forgot to time. A running session only has a start to move.
+ * forgot to time. A running session only has a start to move. With [canStillBeOut], a new one can
+ * be left without an end: the aligners are still out, so saving it starts the timer from its start.
  */
 @Composable
 fun SessionDialog(
@@ -43,8 +47,10 @@ fun SessionDialog(
   onDismiss: () -> Unit,
   onSave: (Session) -> Unit,
   onDelete: (() -> Unit)?,
+  canStillBeOut: Boolean = false,
 ) {
-  val running = initial != null && initial.end == null
+  var stillOut by remember { mutableStateOf(false) }
+  val running = (initial != null && initial.end == null) || stillOut
   var start by remember { mutableLongStateOf(initial?.start ?: (now - 15 * 60_000L)) }
   var end by remember { mutableLongStateOf(initial?.end ?: now) }
   var picking by remember { mutableStateOf<String?>(null) }
@@ -57,9 +63,19 @@ fun SessionDialog(
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TimeRow("Taken out", clock(start)) { picking = "start" }
+        if (canStillBeOut) {
+          Row(
+            Modifier.fillMaxWidth().toggleable(value = stillOut, role = Role.Switch, onValueChange = { stillOut = it }),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text("Still out", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(checked = stillOut, onCheckedChange = null)
+          }
+        }
         if (!running) TimeRow("Put back in", clock(end)) { picking = "end" }
         Text(
-          if (valid) "Duration ${formatDuration((if (running) now else end) - start)}"
+          if (valid && stillOut) "Out ${formatDuration(now - start)} so far. Saving starts the timer."
+          else if (valid) "Duration ${formatDuration((if (running) now else end) - start)}"
           else "The end must be after the start, and neither can be in the future.",
           color = if (valid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
           style = MaterialTheme.typography.bodyMedium,
