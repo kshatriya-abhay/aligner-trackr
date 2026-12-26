@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.text.format.DateUtils
 import android.widget.RemoteViews
 import io.github.kshatriyaabhay.alignertrackr.R
 import io.github.kshatriyaabhay.alignertrackr.Today
@@ -25,6 +26,9 @@ class TimerWidget : AppWidgetProvider() {
       if (ids.isEmpty()) return
       manager.updateAppWidget(ids, views(context, today))
     }
+
+    /** How a Chronometer shows a duration (MM:SS, or H:MM:SS from an hour), for fixed text. */
+    private fun elapsed(ms: Long): String = DateUtils.formatElapsedTime(maxOf(ms, 0L) / 1000)
 
     private fun views(context: Context, today: Today): RemoteViews {
       val v = RemoteViews(context.packageName, R.layout.widget_timer)
@@ -53,6 +57,17 @@ class TimerWidget : AppWidgetProvider() {
         // Time left: counts down toward the limit while running.
         v.setChronometerCountDown(R.id.widget_remaining, true)
         v.setChronometer(R.id.widget_remaining, Tracker.chronoBase(now + today.remainingMs, now), "%s left", running)
+      }
+
+      if (!running) {
+        // A stopped Chronometer works out its text from the time it's drawn, and the launcher
+        // redraws widgets on its own (after the phone sits idle, say), so the numbers would drift
+        // by however long it has been. When nothing is counting, show fixed text instead.
+        v.setTextViewText(R.id.widget_total, elapsed(today.totalMs))
+        v.setTextViewText(
+          R.id.widget_remaining,
+          if (today.overLimit) "${elapsed(-today.remainingMs)} over limit" else "${elapsed(today.remainingMs)} left",
+        )
       }
 
       v.setTextViewText(R.id.widget_button, if (running) "Put in" else "Take out")
