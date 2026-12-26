@@ -2,10 +2,30 @@
 
 package io.github.kshatriyaabhay.alignertrackr.ui
 
-import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.delay
+import android.text.format.DateFormat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -56,7 +76,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -75,7 +94,6 @@ import io.github.kshatriyaabhay.alignertrackr.data.Session
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerState
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
 import io.github.kshatriyaabhay.alignertrackr.data.formatDuration
-import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
@@ -295,42 +313,89 @@ private fun TimerHero(state: TrackerState, total: Long, now: Long) {
 }
 
 /**
- * Connected button group: the wide start/stop toggle and a small "log a removal" button share one
- * row with tight inner corners. The toggle morphs from pill (idle) to rounded square (running).
+ * Connected button group: the wide start/stop button and a small "log a removal" button share one
+ * row with tight inner corners. The main button morphs from pill (idle) to rounded square
+ * (running), and acts only on a long press, so a pocket or a stray tap can't start or stop the
+ * timer: while held it fills up, and a short tap shakes it, buzzes, and says to hold it.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TimerControls(running: Boolean, onToggle: () -> Unit, onAdd: () -> Unit) {
+  val haptics = LocalHapticFeedback.current
+  val interaction = remember { MutableInteractionSource() }
+  val pressed by interaction.collectIsPressedAsState()
+  val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+  val outer by animateDpAsState(if (pressed) 20.dp else if (running) 28.dp else 48.dp, spatial)
+  val inner by animateDpAsState(if (pressed) 20.dp else if (running) 28.dp else 12.dp, spatial)
+  val container by animateColorAsState(if (running) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
+  val content = if (running) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onPrimary
+  val holdMs = LocalViewConfiguration.current.longPressTimeoutMillis.toInt()
+
+  // Fills from the start edge while held, reaching the end as the long press fires.
+  val fill = remember { Animatable(0f) }
+  LaunchedEffect(pressed) {
+    if (pressed) fill.animateTo(1f, tween(holdMs, easing = LinearEasing)) else fill.snapTo(0f)
+  }
+  // A short tap: shake, and swap the label for "Hold to ..." for a moment.
+  val shake = remember { Animatable(0f) }
+  var nudges by remember { mutableIntStateOf(0) }
+  var holdHint by remember { mutableStateOf(false) }
+  LaunchedEffect(nudges) {
+    if (nudges == 0) return@LaunchedEffect
+    holdHint = true
+    for (x in listOf(-12f, 10f, -7f, 4f, 0f)) shake.animateTo(x, tween(45))
+    delay(2_500)
+    holdHint = false
+  }
+  LaunchedEffect(running) { holdHint = false }
+
+  val action = if (running) "Put aligners in" else "Take aligners out"
   Row(
     Modifier.fillMaxWidth().height(96.dp),
     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
   ) {
-    ToggleButton(
-      checked = running,
-      onCheckedChange = { onToggle() },
-      modifier = Modifier.weight(1f).fillMaxHeight(),
-      shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(
-        shape = RoundedCornerShape(topStart = 48.dp, bottomStart = 48.dp, topEnd = 12.dp, bottomEnd = 12.dp),
-        pressedShape = RoundedCornerShape(20.dp),
-        checkedShape = RoundedCornerShape(28.dp),
-      ),
-      colors = ToggleButtonDefaults.colors(
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        checkedContainerColor = MaterialTheme.colorScheme.tertiary,
-        checkedContentColor = MaterialTheme.colorScheme.onTertiary,
-      ),
+    Box(
+      Modifier
+        .weight(1f)
+        .fillMaxHeight()
+        .graphicsLayer { translationX = shake.value.dp.toPx() }
+        .clip(RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner))
+        .background(container)
+        .drawBehind { drawRect(content.copy(alpha = 0.18f), size = size.copy(width = size.width * fill.value)) }
+        .combinedClickable(
+          interactionSource = interaction,
+          indication = ripple(color = content),
+          role = Role.Button,
+          onClickLabel = "Show how to ${action.lowercase()}",
+          onLongClickLabel = action,
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            nudges++
+          },
+          onLongClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            onToggle()
+          },
+        ),
+      contentAlignment = Alignment.Center,
     ) {
-      Icon(
-        painterResource(if (running) R.drawable.ic_stop else R.drawable.ic_play),
-        contentDescription = null,
-        modifier = Modifier.size(32.dp),
-      )
-      Spacer(Modifier.width(12.dp))
-      Text(
-        if (running) "Put aligners in" else "Take aligners out",
-        style = MaterialTheme.typography.titleLargeEmphasized,
-        maxLines = 1,
-      )
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+          painterResource(if (running) R.drawable.ic_stop else R.drawable.ic_play),
+          contentDescription = null,
+          tint = content,
+          modifier = Modifier.size(32.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        AnimatedContent(holdHint, label = "hold hint") { hint ->
+          Text(
+            if (hint) "Hold to ${if (running) "put in" else "take out"}" else action,
+            style = MaterialTheme.typography.titleLargeEmphasized,
+            color = content,
+            maxLines = 1,
+          )
+        }
+      }
     }
     ToggleButton(
       checked = false,

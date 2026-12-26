@@ -143,10 +143,13 @@ launch_all() { # every launchable activity of the RC
 }
 removal() { # take aligners out and put them back in, through the main screen
   ui tap "Take aligners out" || { echo "No Take aligners out button"; return 1; }
+  ! ui has "Put aligners in" || { echo "A short tap on Take aligners out started the timer: it needs a long press"; return 1; }
+  ui wait "Take aligners out" || { echo "Take aligners out didn't come back after a short tap"; return 1; }
+  ui hold "Take aligners out" || { echo "No Take aligners out button"; return 1; }
   ui wait "Put aligners in" || { echo "The timer didn't start"; return 1; }
   sleep 2
   notified || { echo "No notification while the aligners are out"; return 1; }
-  ui tap "Put aligners in" || { echo "No Put aligners in button"; return 1; }
+  ui hold "Put aligners in" || { echo "No Put aligners in button"; return 1; }
   ui wait "Take aligners out" || { echo "The timer didn't stop"; return 1; }
   sleep 1
   ! notified || { echo "The notification stayed after the aligners went back in"; return 1; }

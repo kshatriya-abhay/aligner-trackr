@@ -40,7 +40,7 @@ object Tracker {
   const val ACTION_ALARM_DISMISSED = "io.github.kshatriyaabhay.alignertrackr.ALARM_DISMISSED"
   const val SNOOZE_MINUTES = 10
 
-  private const val CHANNEL_RUNNING = "running"
+  private const val CHANNEL_RUNNING = "timer"
   private const val CHANNEL_ALERTS = "alerts"
   private const val NOTIF_RUNNING = 1
   private const val NOTIF_LIMIT = 2
@@ -81,10 +81,16 @@ object Tracker {
 
   private fun ensureChannels(context: Context) {
     val nm = context.getSystemService(NotificationManager::class.java)
+    // Default importance, not low: Android hides low-importance ("silent") notifications from the
+    // lock screen. No sound or vibration, so it still never makes a noise. A channel's importance
+    // can't be raised once created, so this is a new channel that replaces the low one.
+    nm.deleteNotificationChannel("running")
     nm.createNotificationChannel(
-      NotificationChannel(CHANNEL_RUNNING, "Timer running", NotificationManager.IMPORTANCE_LOW).apply {
-        description = "Shown while the aligners are out"
+      NotificationChannel(CHANNEL_RUNNING, "Timer running", NotificationManager.IMPORTANCE_DEFAULT).apply {
+        description = "Shown while the aligners are out, on the lock screen too"
         setShowBadge(false)
+        setSound(null, null)
+        enableVibration(false)
       }
     )
     nm.createNotificationChannel(
@@ -131,8 +137,28 @@ object Tracker {
       "${formatDuration(today.remainingMs)} left · limit at ${clock(context, today.now + today.remainingMs)}"
     }
 
+    // On a lock screen that hides sensitive content, Android shows this instead of "Contents
+    // hidden": the same times, progress and button, without saying what's being timed.
+    val lockScreen = NotificationCompat.Builder(context, CHANNEL_RUNNING)
+      .setSmallIcon(R.drawable.ic_tooth)
+      .setContentTitle("Out · ${formatDuration(today.totalMs)} today")
+      .setContentText(text)
+      .setStyle(progressStyle(context, today))
+      .setOngoing(true)
+      .setRequestPromotedOngoing(true)
+      .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+      .setUsesChronometer(true)
+      .setChronometerCountDown(!over)
+      .setShowWhen(true)
+      .setWhen(today.now + today.remainingMs)
+      .setContentIntent(openApp(context))
+      .addAction(0, "Stop", broadcast(context, ACTION_STOP, 10))
+      .build()
+
     val notification = NotificationCompat.Builder(context, CHANNEL_RUNNING)
       .setSmallIcon(R.drawable.ic_tooth)
+      .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+      .setPublicVersion(lockScreen)
       .setContentTitle("Aligners out · ${formatDuration(today.totalMs)} today")
       .setContentText(text)
       .setStyle(progressStyle(context, today))

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4
+
+- **Hold to take out, hold to put in.** The main button now needs a long press, so a stray tap can't start or stop the timer. It fills up while you hold it; a short tap buzzes, shakes it and says to hold. The widget and the notification's button still work with a tap.
+- **The timer shows on the lock screen.** It was a silent notification, which Android leaves off the lock screen; it's now a normal one that still makes no sound. If your lock screen hides sensitive content, it shows the times and progress anyway, as "Out" instead of "Aligners out".
+
 ## 1.3
 
 - **Forgot to start the timer?** Tap + and turn on Still out: the timer starts from when you took them out, as if you'd tapped Take aligners out then.

@@ -5,6 +5,7 @@ version pinned in release/android-cli.version.
 
   rc-ui.py SERIAL has TEXT     exit 0 if TEXT is on screen (exact, else the start of a longer text)
   rc-ui.py SERIAL tap TEXT     tap it, scrolling down up to 6 times to find it; exit 1 if never found
+  rc-ui.py SERIAL hold TEXT    the same, with a long press (1.2 s)
   rc-ui.py SERIAL wait TEXT    wait up to 20 s for TEXT to appear
   rc-ui.py SERIAL gone TEXT    wait up to 30 s for TEXT to go
   rc-ui.py SERIAL dump         print every text on screen
@@ -125,6 +126,18 @@ def main():
             node = find(found, text)
             if node:
                 tap(serial, found, node, text)
+                time.sleep(1.5)
+                return 0
+            if attempt < 6:
+                scroll(serial)
+        return 1
+    if command == "hold":
+        # A long press: the main button acts only on one.
+        for attempt in range(7):
+            node = find(nodes(serial), text)
+            if node:
+                _, _, x, y = node
+                subprocess.run(["adb", "-s", serial, "shell", "input", "swipe", str(x), str(y), str(x), str(y), "1200"], capture_output=True, timeout=60)
                 time.sleep(1.5)
                 return 0
             if attempt < 6:

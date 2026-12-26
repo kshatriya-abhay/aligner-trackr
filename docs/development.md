@@ -26,7 +26,7 @@ A new build (a fix after a failed check) is a new APK: it gets a new sha256, and
 
 1. Install the candidate: `adb install -r dist/aligner-trackr-<version>.apk`. Over an installed release, never uninstall first: that deletes your logged removals.
 2. Open the app. Today's total and your removals are as before, and it doesn't close.
-3. Tap **Take aligners out**. The Live Update appears: the status bar chip counts down, and the lock screen shows the progress bar.
+3. Tap **Take aligners out** briefly: it buzzes, shakes and says Hold to take out, and the timer doesn't start. Hold it: it fills up and the timer starts. The Live Update appears: the status bar chip counts down, and the lock screen shows the progress bar, with its times even when the lock screen hides sensitive content (there it says Out, not Aligners out).
 4. Tap **Aligners in** on the notification. The timer stops and the removal is listed.
 5. On the home screen widget, tap **Take out**, then **Put in**. The app shows both changes.
 6. Share a 7-day report. The PDF opens in a PDF viewer, with the patient's name and no individual removals.
