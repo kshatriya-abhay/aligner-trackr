@@ -1,6 +1,6 @@
 # Privacy
 
-Aligner Trackr has no account, no ads, no analytics and no crash reporting. It doesn't have the internet permission, so it can't send anything anywhere on its own.
+Aligner Trackr has no account, no ads, no analytics and no crash reporting. It doesn't have the internet permission, so it can't send anything anywhere on its own. The one exception to staying on the phone is the watch app, if you install it: see [Watch app](#watch-app).
 
 ## What's stored on the phone
 
@@ -24,6 +24,15 @@ If Android backup is on for your phone, Android includes this data in your devic
 **Back up now** in Settings saves a copy of your removals, sets, dates, settings and the patient name to a place you pick. The file isn't encrypted, so anyone who can open it can read it. The app doesn't keep track of it afterwards; delete it yourself when you no longer need it.
 
 **Automatic backup**, off unless you turn it on, saves the same file to Download/Aligner Trackr daily or weekly, and deletes its own older ones past the newest 10. Files in Download stay on the phone when you uninstall the app, and apps you've allowed to manage all files can read them.
+
+## Watch app
+
+The Wear OS app is a separate download. Until you open it on a paired watch, the phone app sends it nothing. After that:
+
+- **To the watch:** when today's removals started and ended, your daily limit, and your put-back alarm setting. Never the patient name, your sets or earlier days.
+- **To the phone:** when you took your aligners out or put them in on the watch, or put off the alarm there.
+
+Google Play services carries this between the two. It goes over Bluetooth, or when the watch is out of Bluetooth range but online, through Google's servers, encrypted so that only your devices can read it. Google's privacy policy applies to Play services. The watch app doesn't have the internet permission either, and uninstalling it deletes what it stored.
 
 ## Wear reports
 

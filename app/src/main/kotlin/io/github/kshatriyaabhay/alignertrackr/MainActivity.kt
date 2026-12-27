@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
   override fun onResume() {
     super.onResume()
     Tracker.sync(this)
+    WatchLink.catchUp(this)
     kotlin.concurrent.thread { AutoBackup.runIfDue(applicationContext) }
   }
 }

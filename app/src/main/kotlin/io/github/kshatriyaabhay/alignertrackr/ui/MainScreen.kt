@@ -486,7 +486,7 @@ internal fun SessionRow(s: Session, now: Long, index: Int, count: Int, onClick: 
     },
     trailingContent = { Text(formatDuration(s.endOr(now) - s.start), style = MaterialTheme.typography.titleMedium) },
   ) {
-    Text(if (s.end == null) "${clock(s.start)} – now" else "${clock(s.start)} – ${clock(s.end)}")
+    Text(if (s.end == null) "${clock(s.start)} – now" else "${clock(s.start)} – ${clock(s.endOr(now))}")
   }
 }
 
@@ -560,16 +560,18 @@ private fun PutBackAlarmRow(alarmAt: Long?, minutes: Int, now: Long, onChange: (
       androidx.compose.material3.TextButton(onClick = { changing = true }) { Text("Change") }
       androidx.compose.material3.TextButton(onClick = { onChange(null) }) { Text("Cancel") }
     } else {
-      Spacer(Modifier.weight(1f))
-      androidx.compose.material3.TextButton(onClick = {
-        warnIfAlarmsInexact(context)
-        onChange(System.currentTimeMillis() + minutes * 60_000L)
-      }) {
+      Text("No alarm", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+      androidx.compose.material3.FilledTonalButton(
+        onClick = {
+          warnIfAlarmsInexact(context)
+          onChange(System.currentTimeMillis() + minutes * 60_000L)
+        },
+        shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+      ) {
         Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("Alarm in ${formatDuration(minutes * 60_000L)}")
+        Text("Set ${formatDuration(minutes * 60_000L)} alarm")
       }
-      Spacer(Modifier.weight(1f))
     }
   }
 }

@@ -32,4 +32,4 @@ plugins {
 
 rootProject.name = "Aligner Trackr"
 
-include(":app")
+include(":app", ":shared", ":wear")

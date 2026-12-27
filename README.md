@@ -3,18 +3,19 @@
 An Android app that tracks how long your clear aligners are out of your mouth each day.
 
 <p>
-  <img src="docs/screenshots/main.gif" width="250" alt="The Time tab while the aligners are out, ticking, in light and then dark mode: 1 hour 20 minutes out today and 39 minutes left of the 2-hour limit, with 2 removals today and 6 of 7 days on track">
-  <img src="docs/screenshots/sets.gif" width="250" alt="The Sets tab in light and then dark mode: set 5, day 8 of 14, with a wavy progress bar and set 6 in 7 days, above the list of sets and their dates">
+  <img src="docs/screenshots/main.gif" width="250" alt="The Time tab while the aligners are out, ticking, in light and then dark mode: 1 hour 20 minutes out today and 39 minutes left of the 2-hour limit, the put-back alarm's time with Change and Cancel, 3 removals today and 6 of 7 days on track">
+  <img src="docs/screenshots/sets.gif" width="250" alt="The Sets tab in light and then dark mode: set 5, day 8 of 10, with a wavy progress bar and set 6 in 3 days, above the list of sets and their dates">
   <img src="docs/screenshots/stats.gif" width="250" alt="Detailed stats for the last 7 days in light and then dark mode: 22 hours 14 minutes worn on average, the goal met on 5 of 6 days, and a chart of wear time per day against the 22-hour goal with one day below it in red">
 </p>
 
 <p>
-  <img src="docs/screenshots/widget.gif" width="300" alt="The timer notification with its progress bar above two home screen widgets, all counting, in light and then dark mode: a 3 by 2 widget with the next set's date, Jan 3, in a side panel, and a one-row widget with the time, the next set and a stop button">
+  <img src="docs/screenshots/widget.gif" width="300" alt="The timer notification with its progress bar above two home screen widgets, all counting down the time left today, in light and then dark mode: a 3 by 2 widget with the next set's date, Dec 30, in a side panel, and a one-row widget with the time, the next set and a stop button">
   <img src="docs/screenshots/status-bar.gif" width="400" alt="The status bar while the aligners are out: a chip with a tooth counts down the time left before the daily limit">
+  <img src="docs/screenshots/watch.gif" width="230" alt="The watch app on a round watch: 1 hour 52 minutes left today. Take out is held, the ring changes colour, and the time counts down above a Put in button">
 </p>
 
 <p>
-  <img src="docs/screenshots/report.png" width="500" alt="A PDF wear report for a sample patient: when they started wearing aligners and when tracking began, the daily wear goal, average wear time, days the goal was met, a chart and a table of wear time per day">
+  <img src="docs/screenshots/report.png" width="700" alt="Two pages of a PDF wear report for a sample patient: a summary with a bar per set for its average wear time and red dots for days below the goal, and set 1's page with a chart and a table of wear time per day">
 </p>
 
 - A running total of out-of-tray time that resets at local midnight. A removal that crosses midnight is split between the two days.
@@ -31,11 +32,12 @@ An Android app that tracks how long your clear aligners are out of your mouth ea
 - A shareable PDF wear report for your orthodontist: patient name, when the aligners started and when tracking began, the wear time per day for 7, 14 or 30 days, a chart against the daily goal (24 hours minus your limit), and a summary. With sets set up, it has a page per set instead, each with that set's average, after a summary that compares the sets. It never includes individual removals.
 - A welcome screen: begin your aligner journey (today, an earlier day or a future one, and you can change it later) and say which set you're on, or look around first and begin tracking when you're ready.
 - Backup & restore: save everything to a file and restore it on the same phone or a new one, or let the app back up by itself, daily or weekly, to Download/Aligner Trackr.
+- An optional Wear OS app: the time left today and a button to take out and put in, held as on the phone. While the aligners are out it stays on screen, dimmed when your wrist is down, with an icon on the watch face. It buzzes for the put-back alarm and the daily limit, works out of the phone's range too, and catches up when the phone is back.
 - Material 3 Expressive design, using the colors from your wallpaper.
 
-All data stays on the device. The app has no internet permission, no accounts and no analytics. Details: [PRIVACY.md](PRIVACY.md).
+All data stays on your phone, and on your watch if you use the watch app. Neither app has the internet permission, accounts or analytics; Google Play services carries today's timer between the two. Details: [PRIVACY.md](PRIVACY.md).
 
-Requires Android 12 (API 31) or later. Live Updates need Android 16 or later.
+Requires Android 12 (API 31) or later. Live Updates need Android 16 or later. The watch app requires Wear OS 3 or later.
 
 ## Building
 
@@ -55,7 +57,7 @@ mise run smoke            # the release build (R8) as a separate app, beside an 
 
 ## Installing
 
-Download the APK from the [latest release](https://github.com/kshatriya-abhay/aligner-trackr/releases/latest) and open it on your phone. Every release is signed with the same key (its certificate's SHA-256 is in [release-cert.sha256](release-cert.sha256)), so updates install over it and keep your data.
+Download the APK from the [latest release](https://github.com/kshatriya-abhay/aligner-trackr/releases/latest) and open it on your phone. For the watch, install `aligner-trackr-wear-<version>.apk` from the same release [over adb](docs/development.md#on-a-watch), then open the app on both once. Every release is signed with the same key (its certificate's SHA-256 is in [release-cert.sha256](release-cert.sha256)), so updates install over it and keep your data.
 
 How releases are built, checked and published: [docs/development.md](docs/development.md). What changed in each: [CHANGELOG.md](CHANGELOG.md). What's next: [ROADMAP.md](ROADMAP.md).
 
@@ -69,7 +71,7 @@ This is a personal project, not medical software. Follow your orthodontist's ins
 
 ## Credits
 
-Built with [AndroidX and Jetpack Compose](https://developer.android.com/jetpack/androidx), [Material Icons](https://github.com/google/material-design-icons), [Kotlin](https://github.com/JetBrains/kotlin), [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization), [Guava ListenableFuture](https://github.com/google/guava), [JetBrains Java Annotations](https://github.com/JetBrains/java-annotations) and [JSpecify](https://github.com/jspecify/jspecify), all under the Apache License 2.0. The app lists them, with both license texts, on its About page.
+Built with [AndroidX and Jetpack Compose](https://developer.android.com/jetpack/androidx), [Material Icons](https://github.com/google/material-design-icons), [Kotlin](https://github.com/JetBrains/kotlin), [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization), [Guava ListenableFuture](https://github.com/google/guava), [JetBrains Java Annotations](https://github.com/JetBrains/java-annotations) and [JSpecify](https://github.com/jspecify/jspecify), all under the Apache License 2.0. Talking to the watch uses Google Play services' [wearable library](https://developers.google.com/android/guides/setup), which isn't open source (Android SDK License). The app lists them, with both license texts, on its About page.
 
 ## License
 

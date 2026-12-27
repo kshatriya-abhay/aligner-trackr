@@ -1,7 +1,8 @@
 # Changelog
 
-## 1.4
+## 2.0
 
+- **A watch app**, for Wear OS. It shows the time left today, and you hold a button to take your aligners out or put them in. While they're out it stays on screen, dimmed when your wrist is down, and the watch face shows a tooth icon. It buzzes for the put-back alarm and the daily limit, and works without the phone nearby: what you did there reaches the phone when it's back in range. It's a separate file, `aligner-trackr-wear-2.0.apk`, and the phone app sends it nothing until you open it. Settings says when your watch is paired, or where to get the watch app.
 - **Sets.** A new tab for your aligner sets: the one you're wearing, which day of it you're on, and when the next starts. Say which set you're on when you begin (or later, from the tab), how long each lasts and how many there are, and they're filled in. Change any set's dates and the later sets move with it: no gaps, no overlaps. Add more sets at any time.
 - **Widgets that fit their size.** Two in the widget picker: the timer, and the timer with your next set. Make either one row high for the time and a round button; taller or wider, it shows when your next set starts.
 - **Time, Sets and Settings** in a navigation bar. The daily limit, the put-back alarm, the widget, your start date, feedback and About move to Settings.

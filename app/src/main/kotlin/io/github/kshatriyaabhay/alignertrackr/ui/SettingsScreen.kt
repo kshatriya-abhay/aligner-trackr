@@ -34,7 +34,7 @@ import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 
-/** The daily limit, the put-back alarm, the set change reminder, the widget, the start date, backup and restore, feedback and About. */
+/** The daily limit, the put-back alarm, the set change reminder, the widget, the start date, backup and restore, the watch app, feedback and About. */
 @Composable
 fun SettingsScreen(onAbout: () -> Unit) {
   val context = LocalContext.current
@@ -86,6 +86,9 @@ fun SettingsScreen(onAbout: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         SectionHeader("Backup & restore")
         BackupSection(state, today) { scope.launch { snackbar.showSnackbar(it) } }
+        Spacer(Modifier.height(24.dp))
+        SectionHeader("Wear OS companion")
+        WatchSection(state.watchPaired)
       }
       aboutSection(onAbout)
     }

@@ -42,7 +42,8 @@ const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
 /**
  * What the APK ships and under which license. The app is MIT; every library on the release
  * runtime classpath is Apache-2.0, so two texts (res/raw, copies of the repo's LICENSE and of the
- * Apache License) cover everything. Add a library here, and to the README's Credits, when adding it.
+ * Apache License) cover everything but Google Play services, which isn't open source: its row opens
+ * its terms. Add a library here, and to the README's Credits, when adding it.
  */
 object Licenses {
   data class Component(val name: String, val url: String)
@@ -56,6 +57,7 @@ object Licenses {
     Component("Guava ListenableFuture", "https://github.com/google/guava"),
     Component("JetBrains Java Annotations", "https://github.com/JetBrains/java-annotations"),
     Component("JSpecify", "https://github.com/jspecify/jspecify"),
+    Component("Google Play services, for the watch app (Android SDK License)", "https://developer.android.com/studio/terms"),
   )
 
   /** [text]'s paragraphs (blank-line separated), each on one line so it wraps to the screen. */
@@ -102,7 +104,7 @@ private fun FeedbackDialog(onDismiss: () -> Unit) {
     title = { Text("Feedback and bug reports") },
     text = {
       androidx.compose.foundation.layout.Column {
-        Text("Aligner Trackr never sends anything off your phone, not even crash reports. Feedback goes in an issue on GitHub, which opens with the details below for a bug. You can check and change everything before posting.")
+        Text("Aligner Trackr never sends the developer anything, not even crash reports. Feedback goes in an issue on GitHub, which opens with the details below for a bug. You can check and change everything before posting.")
         Spacer(Modifier.height(12.dp))
         androidx.compose.material3.Surface(
           shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
@@ -206,9 +208,9 @@ fun AboutScreen(onBack: () -> Unit) {
           modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp),
         )
         Spacer(Modifier.height(24.dp))
-        SectionHeaderText("Open-source licenses")
+        SectionHeaderText("Licenses")
         Text(
-          "All under the Apache License 2.0.",
+          "All under the Apache License 2.0, except Google Play services.",
           style = MaterialTheme.typography.bodyMedium,
           modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp),
         )

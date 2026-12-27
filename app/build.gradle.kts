@@ -12,8 +12,8 @@ android {
     applicationId = "io.github.kshatriyaabhay.alignertrackr"
     minSdk = 31
     targetSdk = 37
-    versionCode = 7
-    versionName = "1.4"
+    versionCode = providers.gradleProperty("app.versionCode").get().toInt()
+    versionName = providers.gradleProperty("app.versionName").get()
   }
 
   buildTypes {
@@ -59,6 +59,13 @@ dependencies {
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
   androidTestImplementation(composeBom)
+
+  implementation(project(":shared"))
+  implementation(libs.play.services.wearable) // the watch app
+  constraints {
+    // Play services asks for a Fragment from 2018, which breaks permission requests.
+    implementation(libs.androidx.fragment)
+  }
 
   // Core Android dependencies
   implementation(libs.androidx.core.ktx)

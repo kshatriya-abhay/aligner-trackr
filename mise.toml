@@ -4,16 +4,16 @@
 java = "temurin-21"
 
 [tasks.build]
-description = "Build the debug APK"
-run = "./gradlew :app:assembleDebug"
+description = "Build the debug APKs, phone and watch"
+run = "./gradlew :app:assembleDebug :wear:assembleDebug"
 
 [tasks.test]
 description = "Run JVM unit tests"
-run = "./gradlew :app:testDebugUnitTest"
+run = "./gradlew :shared:test :app:testDebugUnitTest"
 
 [tasks.check]
 description = "Unit tests plus Android lint"
-run = "./gradlew :app:testDebugUnitTest :app:lintDebug"
+run = "./gradlew :shared:test :app:testDebugUnitTest :app:lintDebug :wear:lintDebug"
 
 [tasks.install]
 description = "Build and install the debug APK on the connected device or emulator"
@@ -40,19 +40,26 @@ run = """
 adb ${ANDROID_SERIAL:+-s $ANDROID_SERIAL} install -r app/build/outputs/apk/smoke/app-smoke.apk
 """
 
+[tasks."smoke:wear"]
+description = "The same for the watch app, on a connected watch: ANDROID_SERIAL=<watch> mise run smoke:wear. It pairs with the phone's smoke build"
+run = """
+./gradlew :wear:assembleSmoke
+adb -s ${ANDROID_SERIAL:?set ANDROID_SERIAL to the watch, from adb devices} install -r wear/build/outputs/apk/smoke/wear-smoke.apk
+"""
+
 [tasks.release]
-description = "Build the release APK and sign it with the release key (asks for what isn't set): dist/aligner-trackr-<version>.apk"
+description = "Build the phone and watch release APKs and sign them with the release key (asks for what isn't set): dist/aligner-trackr-<version>.apk and dist/aligner-trackr-wear-<version>.apk"
 raw = true
 run = "release/release.sh"
 
 [tasks."rc:check"]
-description = "Check the release candidate (dist's signed APK) on an emulator and write its record; rc:check phone records the phone checklist"
+description = "Check the release candidate (dist's signed APKs) on a phone and a watch emulator and write its record; rc:check phone records the phone checklist"
 usage = 'arg "[step]" help="phone: record your answer to the phone checklist (docs/development.md)"'
 raw = true
 run = 'release/rc-check.sh ${usage_step:-}'
 
 [tasks.publish]
-description = "Publish dist's APK as a GitHub release (you run it: it asks you to type the version)"
+description = "Publish dist's phone and watch APKs as a GitHub release (you run it: it asks you to type the version)"
 raw = true
 run = "release/publish.sh"
 

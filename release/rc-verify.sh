@@ -3,7 +3,8 @@
 # this APK's sha256, name the same file and version, be for the commit it was built from (release.sh's
 # .commit beside it), and say pass for the emulator's upgrade and fresh runs and for the phone.
 # publish.sh refuses without it.
-# Usage: release/rc-verify.sh RC APK [VERSION]
+# With WEAR_APK, also that the watch app checked with it was this one, and passed.
+# Usage: release/rc-verify.sh RC APK [VERSION] [WEAR_APK]
 set -euo pipefail
 RC=${1:?usage: rc-verify.sh RC APK [VERSION]}
 APK=${2:?usage: rc-verify.sh RC APK [VERSION]}
@@ -18,7 +19,12 @@ field() { sed -n "s/^$1=//p" "$RC" | tail -1; }
 BUILT="${APK%.apk}.commit"
 [ -f "$BUILT" ] && [ "$(field commit)" = "$(cat "$BUILT")" ] ||
   fail "$RC is for commit $(field commit), but $APK was built from $(cat "$BUILT" 2>/dev/null || echo 'an unknown commit')"
-for step in upgrade fresh phone; do
+STEPS="upgrade fresh phone"
+if [ -n "${4:-}" ]; then
+  [ "$(field wear_sha256)" = "$(sha256sum "$4" | cut -d' ' -f1)" ] || fail "$RC doesn't cover $4: run mise run rc:check again"
+  STEPS="upgrade fresh wear phone"
+fi
+for step in $STEPS; do
   case "$(field $step)" in
     pass|pass\ *) ;;
     "") fail "$RC has no $step result" ;;

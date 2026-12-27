@@ -79,6 +79,7 @@ object Tracker {
     // At midnight the total resets: yesterday's "time to put them back" alert no longer applies.
     if (!today.overLimit) clearLimitAlert(context)
     scheduleAlarms(context, today)
+    WatchLink.publish(context, today.state, today.now)
   }
 
   /** Converts a wall-clock moment to the elapsedRealtime base a Chronometer needs. */
@@ -231,12 +232,16 @@ object Tracker {
       .setAutoCancel(true)
       .setContentIntent(openApp(context))
       .addAction(0, "Aligners in", broadcast(context, ACTION_STOP, 11))
+      .setLocalOnly(watchAlerts(context))
       .build()
     try {
       nm.notify(NOTIF_LIMIT, notification)
     } catch (_: SecurityException) {
     }
   }
+
+  /** With the watch app, the watch alerts by itself: this phone's alerts aren't mirrored there too. */
+  private fun watchAlerts(context: Context) = TrackerStore(context).watchHello() != null
 
   fun clearLimitAlert(context: Context) = NotificationManagerCompat.from(context).cancel(NOTIF_LIMIT)
 
@@ -258,6 +263,7 @@ object Tracker {
       .setDeleteIntent(broadcast(context, ACTION_ALARM_DISMISSED, 15))
       .addAction(0, "Aligners in", broadcast(context, ACTION_STOP, 13))
       .addAction(0, "$SNOOZE_MINUTES more mins", broadcast(context, ACTION_SNOOZE, 14))
+      .setLocalOnly(watchAlerts(context))
       .build()
     notification.flags = notification.flags or Notification.FLAG_INSISTENT // loop the sound
     try {
@@ -298,6 +304,7 @@ object Tracker {
     val putBack = broadcast(context, ACTION_PUT_BACK, 23)
     val alarmAt = today.state.alarmAt
     if (today.state.isRunning && alarmAt != null && alarmAt > today.now) {
+      NotificationManagerCompat.from(context).cancel(NOTIF_ALARM) // put off, here or on the watch
       if (am.canScheduleExactAlarms()) am.setAlarmClock(AlarmManager.AlarmClockInfo(alarmAt, openApp(context)), putBack)
       else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarmAt, putBack)
     } else {

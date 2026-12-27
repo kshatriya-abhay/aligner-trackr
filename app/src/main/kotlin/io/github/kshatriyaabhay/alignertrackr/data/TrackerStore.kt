@@ -2,6 +2,9 @@ package io.github.kshatriyaabhay.alignertrackr.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import io.github.kshatriyaabhay.alignertrackr.sync.Removals
+import io.github.kshatriyaabhay.alignertrackr.sync.WatchLog
+import io.github.kshatriyaabhay.alignertrackr.sync.with
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -38,6 +41,7 @@ class TrackerStore(context: Context) {
       autoBackup = prefs.getString(KEY_AUTO_BACKUP, null)?.let { runCatching { AutoBackupEvery.valueOf(it) }.getOrNull() } ?: AutoBackupEvery.OFF,
       lastBackupOn = day(KEY_LAST_BACKUP),
       backupFailed = prefs.getBoolean(KEY_BACKUP_FAILED, false),
+      watchPaired = watchHello() != null,
     )
   }
 
@@ -158,6 +162,45 @@ class TrackerStore(context: Context) {
     edit.commit()
   }
 
+  /** What the watch app last said hello with, or null if there has never been one. */
+  fun watchHello(): String? = prefs.getString(KEY_WATCH_HELLO, null)
+
+  /** The watch app is gone (its data goes with it). Its next hello pairs it again. */
+  fun forgetWatch() {
+    prefs.edit().remove(KEY_WATCH_HELLO).commit()
+  }
+
+  /** The ids of the latest presses taken over from the watch. */
+  fun appliedPresses(): List<String> = (prefs.getString(KEY_APPLIED, "") ?: "").split(',').filter { it.isNotEmpty() }
+
+  /** Adds the presses in [log] that haven't been yet (see Removals.with). True if anything in it was new. */
+  @Synchronized
+  fun takeFromWatch(log: WatchLog, now: Long): Boolean {
+    val applied = appliedPresses()
+    val new = log.presses.filter { it.id !in applied }
+    val snoozed = log.snoozedTo?.takeIf { it > now && it != prefs.getLong(KEY_WATCH_SNOOZE, 0L) }
+    if (new.isEmpty() && snoozed == null && log.hello == watchHello()) return false
+    val state = read()
+    val merged = Removals(state.sessions, state.runningSince).with(new, now)
+    val edit = prefs.edit()
+      .putString(KEY_WATCH_HELLO, log.hello)
+      .putString(KEY_APPLIED, (applied + new.map { it.id }).takeLast(maxOf(50, log.presses.size)).joinToString(","))
+      .putString(KEY_SESSIONS, encode(merged.done))
+    val since = merged.runningSince
+    if (since == null) {
+      edit.remove(KEY_RUNNING).remove(KEY_ALARM_AT).remove(KEY_STILL_OUT)
+    } else if (since != state.runningSince) {
+      edit.putLong(KEY_RUNNING, since).remove(KEY_STILL_OUT)
+      // Heard of late, its alarm may be past: the watch has rung then.
+      val alarm = since + state.alarmMinutes * 60_000L
+      if (state.alarmOn && alarm > now) edit.putLong(KEY_ALARM_AT, alarm) else edit.remove(KEY_ALARM_AT)
+    }
+    // Once each: changing the alarm on the phone afterwards wins.
+    if (since != null && snoozed != null) edit.putLong(KEY_ALARM_AT, snoozed).putLong(KEY_WATCH_SNOOZE, snoozed)
+    edit.commit()
+    return true
+  }
+
   /** The removal (by start time) whose Live Update the user swiped away, so it isn't reposted. */
   fun liveDismissedFor(): Long = prefs.getLong(KEY_LIVE_DISMISSED, 0L)
 
@@ -263,6 +306,9 @@ class TrackerStore(context: Context) {
     private const val KEY_AUTO_BACKUP = "auto_backup"
     private const val KEY_LAST_BACKUP = "last_backup_on"
     private const val KEY_BACKUP_FAILED = "backup_failed"
+    private const val KEY_WATCH_HELLO = "watch_hello"
+    private const val KEY_WATCH_SNOOZE = "watch_snooze"
+    private const val KEY_APPLIED = "watch_applied"
     private const val KEY_STILL_OUT = "still_out_at"
 
     /**

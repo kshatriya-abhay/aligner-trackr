@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks a release candidate, dist/aligner-trackr-<version>.apk (the signed APK release.sh made), on
-# an emulator, never a phone, and writes its record dist/aligner-trackr-<version>.rc, which publish.sh
+# Checks a release candidate, dist/aligner-trackr-<version>.apk and the watch app beside it,
+# aligner-trackr-wear-<version>.apk (the signed APKs release.sh made), on emulators, never a phone, and writes its record dist/aligner-trackr-<version>.rc, which publish.sh
 # requires (release/rc-verify.sh). `mise run rc:check`; then, after the checklist on the phone in
 # docs/development.md, `mise run rc:check phone` records your answer.
 #
@@ -11,11 +11,12 @@
 #            earlier release.
 #   fresh:   this APK alone: cold start, begin the journey on the welcome screen (with three sets), visit the tabs, take aligners out and put them in (the timer and its
 #            notification), share a report (the PDF and the share sheet), then cold-started again.
-# Every launchable activity is started too.
+# Every launchable activity is started too. Then, on a Wear OS emulator:
+#   wear:    the watch app alone: it opens and asks for the phone. The two together are in the phone's checklist.
 #
-# The emulator: one already running (the first emulator-* serial), else the AVD named by RC_AVD (or
-# the first in `emulator -list-avds`), started headless and stopped afterwards.
-# Overrides, for trying the script itself: RC_APK (default dist/…), FROM_APK (default: downloaded from
+# The emulators: ones already running, else the AVDs named by RC_AVD and RC_WEAR_AVD (or the first of
+# each kind in `emulator -list-avds`), started headless, one at a time, and stopped afterwards.
+# Overrides, for trying the script itself: RC_APK and RC_WEAR_APK (default dist/…), FROM_APK (default: downloaded from
 # the last GitHub release), RC_OUT (default dist/…rc).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -25,8 +26,9 @@ fail() { echo "rc:check: $*" >&2; exit 1; }
 NAME=aligner-trackr
 PKG=io.github.kshatriyaabhay.alignertrackr
 REPO=kshatriya-abhay/aligner-trackr
-VERSION=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+VERSION=$(sed -n 's/^app\.versionName=//p' gradle.properties)
 RC_APK=${RC_APK:-dist/$NAME-$VERSION.apk}
+WEAR_APK=${RC_WEAR_APK:-dist/$NAME-wear-$VERSION.apk}
 RC_OUT=${RC_OUT:-dist/$NAME-$VERSION.rc}
 CERT_FILE=${RELEASE_CERT_FILE:-$ROOT/release-cert.sha256}
 
@@ -49,19 +51,25 @@ if [ "${1:-}" = phone ]; then
     *) fail "Nothing recorded: the answer starts with pass or fail." ;;
   esac
   RESULT=fail
-  if grep -qx 'upgrade=pass.*' "$RC_OUT" && grep -qx 'fresh=pass.*' "$RC_OUT" && [ "${PHONE%% *}" = pass ]; then RESULT=pass; fi
+  if grep -qx 'upgrade=pass.*' "$RC_OUT" && grep -qx 'fresh=pass.*' "$RC_OUT" && grep -qx 'wear=pass.*' "$RC_OUT" && [ "${PHONE%% *}" = pass ]; then RESULT=pass; fi
   sed -i "s|^phone=.*|phone=$PHONE|; s|^result=.*|result=$RESULT|" "$RC_OUT"
   echo "Recorded: phone=$PHONE, result=$RESULT ($RC_OUT)."
   exit 0
 fi
 
-[ -f "$RC_APK" ] || fail "No $RC_APK: mise run release first"
+for F in "$RC_APK" "$WEAR_APK"; do [ -f "$F" ] || fail "No $F: mise run release first"; done
 . "$ROOT/release/android-cli.sh"
 android_cli_check || fail "rc:check drives the emulator with the android CLI"
 # The record names the version the APK itself says (with RC_APK set, it needn't be the tree's).
 VERSION=$("$AAPT2" dump badging "$RC_APK" | sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p")
-[ -n "${RC_APK_UNSIGNED_OK:-}" ] || [ "$(release/cert.sh "$RC_APK")" = "$(tr -d '[:space:]' < "$CERT_FILE")" ] ||
-  fail "$RC_APK isn't signed with the release key"
+for F in "$RC_APK" "$WEAR_APK"; do
+  [ -n "${RC_APK_UNSIGNED_OK:-}" ] || [ "$(release/cert.sh "$F")" = "$(tr -d '[:space:]' < "$CERT_FILE")" ] ||
+    fail "$F isn't signed with the release key"
+done
+# The two only talk with the same id, and are released with the same version.
+id_version() { "$AAPT2" dump badging "$1" | sed -n "s/^package: name='\([^']*\)'.*versionName='\([^']*\)'.*/\1 \2/p"; }
+[ "$(id_version "$RC_APK")" = "$(id_version "$WEAR_APK")" ] ||
+  fail "$RC_APK is $(id_version "$RC_APK"), but $WEAR_APK is $(id_version "$WEAR_APK")"
 
 # One rc:check at a time on a shared emulator (the lock the maintainer's other apps' rc:check take).
 exec 8>>/tmp/ferb-rc-emulator.lock
@@ -76,22 +84,46 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- The emulator. ---
+# --- The emulators. ---
 is_emulator() { adb -s "$1" shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' | grep -qx 1; }
-SERIAL=$(adb devices | awk '$1 ~ /^emulator-/ && $2 == "device" {print $1; exit}')
-if [ -z "$SERIAL" ]; then
-  AVD=${RC_AVD:-$("$SDK/emulator/emulator" -list-avds | head -1)}
-  [ -n "$AVD" ] || fail "No emulator running and no AVD to start: make one (android emulator create), or set RC_AVD"
-  SERIAL=emulator-5554
-  setsid nohup "$SDK/emulator/emulator" -avd "$AVD" -port 5554 -no-window -no-audio -no-boot-anim \
+is_watch() { adb -s "$1" shell getprop ro.build.characteristics 2>/dev/null | grep -q watch; }
+running() { # running phone|watch: the first such emulator already up
+  local s kind
+  for s in $(adb devices | awk '$1 ~ /^emulator-/ && $2 == "device" {print $1}'); do
+    if is_watch "$s"; then kind=watch; else kind=phone; fi
+    if [ "$kind" = "$1" ]; then echo "$s"; return; fi
+  done
+}
+avd() { # avd phone|watch: the first such AVD
+  local d kind
+  for d in $("$SDK/emulator/emulator" -list-avds); do
+    if grep -qs '^tag.id *= *android-wear' "${ANDROID_AVD_HOME:-$HOME/.android/avd}/$d.avd/config.ini"; then kind=watch; else kind=phone; fi
+    if [ "$kind" = "$1" ]; then echo "$d"; return; fi
+  done
+}
+boot() { # boot AVD PORT: starts it headless and waits; sets SERIAL and EMU_PID
+  SERIAL=emulator-$2
+  setsid nohup "$SDK/emulator/emulator" -avd "$1" -port "$2" -no-window -no-audio -no-boot-anim \
     -no-snapshot-save -gpu swiftshader_indirect >"$WORK/emulator.log" 2>&1 < /dev/null 8>&- &
   EMU_PID=$!
   for _ in $(seq 180); do
     kill -0 "$EMU_PID" 2>/dev/null || fail "The emulator exited: $(tail -3 "$WORK/emulator.log" | tr '\n' ' ')"
-    [ "$(timeout 5 adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+    [ "$(timeout 5 adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return
     sleep 2
   done
-  [ "$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] || fail "$AVD didn't boot in 6 minutes"
+  fail "$1 didn't boot in 6 minutes"
+}
+stop_emulator() { # only if this run started it
+  [ -n "$EMU_PID" ] || return 0
+  adb -s "$SERIAL" emu kill >/dev/null 2>&1 || true
+  for _ in $(seq 30); do kill -0 "$EMU_PID" 2>/dev/null || break; sleep 1; done
+  EMU_PID=
+}
+SERIAL=$(running phone)
+if [ -z "$SERIAL" ]; then
+  AVD=${RC_AVD:-$(avd phone)}
+  [ -n "$AVD" ] || fail "No emulator running and no AVD to start: make one (android emulator create), or set RC_AVD"
+  boot "$AVD" 5554
 fi
 is_emulator "$SERIAL" || fail "$SERIAL isn't an emulator: refusing"
 a() { adb -s "$SERIAL" "$@"; }
@@ -106,7 +138,7 @@ EMULATOR="$(a shell getprop ro.build.fingerprint | tr -d '\r') abis=$(a shell ge
 FROM_TAG=$(gh release view -R "$REPO" --json tagName -q .tagName 2>/dev/null || true)
 if [ -z "${FROM_APK:-}" ] && [ -n "$FROM_TAG" ]; then
   mkdir -p "$WORK/from"
-  gh release download "$FROM_TAG" -R "$REPO" --pattern "$NAME-*.apk" --pattern "$NAME-*.apk.sha256" -D "$WORK/from" >/dev/null
+  gh release download "$FROM_TAG" -R "$REPO" --pattern "$NAME-[0-9]*.apk" --pattern "$NAME-[0-9]*.apk.sha256" -D "$WORK/from" >/dev/null
   FROM_APK=$(ls "$WORK"/from/*.apk | head -1)
   (cd "$WORK/from" && sha256sum -c --quiet "$(basename "$FROM_APK").sha256") || fail "$FROM_APK doesn't match its .sha256"
   [ "$(release/cert.sh "$FROM_APK")" = "$(tr -d '[:space:]' < "$CERT_FILE")" ] || fail "$FROM_APK isn't signed with the release key"
@@ -169,6 +201,14 @@ removal() { # take aligners out and put them back in, through the main screen
   sleep 1
   ! notified || { echo "The notification stayed after the aligners went back in"; return 1; }
 }
+old_removal() { # the same on the published release: up to 1.3 a tap starts and stops it, later ones need holding
+  ui tap "Take aligners out" || { echo "No Take aligners out button in $FROM_TAG"; return 1; }
+  sleep 1
+  if ! ui has "Put aligners in"; then removal; return; fi
+  sleep 2
+  ui tap "Put aligners in" || { echo "No Put aligners in button in $FROM_TAG"; return 1; }
+  ui wait "Take aligners out" || { echo "The timer didn't stop in $FROM_TAG"; return 1; }
+}
 report() { # share a PDF report: the dialog, the PDF and the share sheet
   ui tap "All removals" || { echo "No All removals button"; return 1; }
   ui wait "Today" || { echo "Today's removal isn't in All removals"; return 1; }
@@ -201,7 +241,7 @@ upgrade() {
   a shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
   cold || return 1
   onboard || return 1 # releases from 1.1 on open on the welcome screen
-  removal || return 1
+  old_removal || return 1
   a install -r "$RC_APK" >/dev/null || { echo "install -r failed"; return 1; }
   launch_all || return 1
   cold || return 1
@@ -227,10 +267,35 @@ fresh() {
   echo "sets and tabs, timer, notification, report, cold start"
 }
 
+watch() { # the watch app alone: with no phone paired, it must open and ask for one
+  a uninstall "$PKG" >/dev/null 2>&1 || true
+  a install "$WEAR_APK" >/dev/null || { echo "Couldn't install"; return 1; }
+  a shell am start -W -n "$PKG/$PKG.wear.MainActivity" >/dev/null
+  sleep 4
+  alive || { echo "The watch app isn't running 4 s after a cold start"; return 1; }
+  ui wait "Open Aligner Trackr on your phone to connect" || { echo "The watch app doesn't ask for the phone"; return 1; }
+  echo "opens, and asks for the phone"
+}
+
 echo "Checking $RC_APK on $SERIAL ($EMULATOR)."
 UPGRADE=$(run upgrade); echo "upgrade: $UPGRADE"
 FRESH=$(run fresh); echo "fresh: $FRESH"
 a uninstall "$PKG" >/dev/null 2>&1 || true
+stop_emulator # one at a time: together they need a lot of memory
+
+SERIAL=$(running watch)
+if [ -z "$SERIAL" ]; then
+  AVD=${RC_WEAR_AVD:-$(avd watch)}
+  [ -n "$AVD" ] || fail "No Wear OS emulator running and no AVD to start: make one (docs/development.md), or set RC_WEAR_AVD"
+  boot "$AVD" 5556
+fi
+is_emulator "$SERIAL" || fail "$SERIAL isn't an emulator: refusing"
+echo "Checking $WEAR_APK on $SERIAL."
+# Unplugged and awake: a charging watch covers apps with its charging screen.
+a shell dumpsys battery unplug; a shell input keyevent KEYCODE_WAKEUP; a shell input keyevent KEYCODE_HOME; sleep 1
+WEAR=$(run watch); echo "wear: $WEAR"
+a uninstall "$PKG" >/dev/null 2>&1 || true
+a shell dumpsys battery reset
 RESULT=fail  # the phone's checklist is still to do
 
 mkdir -p "$(dirname "$RC_OUT")"
@@ -245,11 +310,14 @@ emulator=$EMULATOR
 upgrade_from=${FROM_TAG:-none} $( [ -n "${FROM_APK:-}" ] && sha256sum "$FROM_APK" | cut -d' ' -f1 )
 upgrade=$UPGRADE
 fresh=$FRESH
+wear_apk=$(basename "$WEAR_APK")
+wear_sha256=$(sha256sum "$WEAR_APK" | cut -d' ' -f1)
+wear=$WEAR
 phone=pending
 result=$RESULT
 REC
 echo "Wrote $RC_OUT."
-case "$UPGRADE$FRESH" in
+case "$UPGRADE$FRESH$WEAR" in
   *fail*) fail "The emulator runs failed (above); fix them before the phone." ;;
   *) echo "Next: the checklist on the phone (docs/development.md), then mise run rc:check phone." ;;
 esac
