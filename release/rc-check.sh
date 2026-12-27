@@ -170,7 +170,10 @@ removal() { # take aligners out and put them back in, through the main screen
   ! notified || { echo "The notification stayed after the aligners went back in"; return 1; }
 }
 report() { # share a PDF report: the dialog, the PDF and the share sheet
-  ui tap "Detailed stats" || { echo "No Detailed stats button"; return 1; }
+  ui tap "All removals" || { echo "No All removals button"; return 1; }
+  ui wait "Today" || { echo "Today's removal isn't in All removals"; return 1; }
+  ui key back
+  ui tap "Stats" || { echo "No Stats button"; return 1; }
   ui tap "Share as PDF" || { echo "No Share as PDF button"; return 1; }
   ui wait "Patient name" || { echo "No share dialog"; return 1; }
   ui tap "Patient name" || true

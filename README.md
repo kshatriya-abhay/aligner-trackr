@@ -3,12 +3,13 @@
 An Android app that tracks how long your clear aligners are out of your mouth each day.
 
 <p>
-  <img src="docs/screenshots/main.gif" width="250" alt="The timer while the aligners are out, ticking, in light and then dark mode: 1 hour 24 minutes out today and 35 minutes left of the 2-hour limit, with 3 removals today and 6 of 7 days on track">
-  <img src="docs/screenshots/stats.gif" width="250" alt="Detailed stats for the last 7 days in light and then dark mode: 22 hours 16 minutes worn on average, the goal met on 5 of 6 days, and a chart of wear time per day against the 22-hour goal with one day below it in red">
-  <img src="docs/screenshots/widget.gif" width="250" alt="The Live Update opened from its status bar chip above the home screen widget, both counting, in dark and then light mode">
+  <img src="docs/screenshots/main.gif" width="250" alt="The Time tab while the aligners are out, ticking, in light and then dark mode: 1 hour 20 minutes out today and 39 minutes left of the 2-hour limit, with 2 removals today and 6 of 7 days on track">
+  <img src="docs/screenshots/sets.gif" width="250" alt="The Sets tab in light and then dark mode: set 5, day 8 of 14, with a wavy progress bar and set 6 in 7 days, above the list of sets and their dates">
+  <img src="docs/screenshots/stats.gif" width="250" alt="Detailed stats for the last 7 days in light and then dark mode: 22 hours 14 minutes worn on average, the goal met on 5 of 6 days, and a chart of wear time per day against the 22-hour goal with one day below it in red">
 </p>
 
 <p>
+  <img src="docs/screenshots/widget.gif" width="300" alt="The timer notification with its progress bar above two home screen widgets, all counting, in light and then dark mode: a 3 by 2 widget with the next set's date, Jan 3, in a side panel, and a one-row widget with the time, the next set and a stop button">
   <img src="docs/screenshots/status-bar.gif" width="400" alt="The status bar while the aligners are out: a chip with a tooth counts down the time left before the daily limit">
 </p>
 
@@ -18,12 +19,14 @@ An Android app that tracks how long your clear aligners are out of your mouth ea
 
 - A running total of out-of-tray time that resets at local midnight. A removal that crosses midnight is split between the two days.
 - A daily limit (2 hours by default, adjustable in 15-minute steps), with an alert when you reach it.
-- A put-back alarm (on by default, 30 minutes after you take them out; adjustable), which rings as an alarm with a "10 more mins" button.
-- A home screen widget that starts and stops the timer, with a live total and time left (or time over).
+- A put-back alarm (on by default, 30 minutes after you take them out; adjustable), which rings as an alarm with a "10 more mins" button. Change its time while the aligners are out.
+- Home screen widgets that start and stop the timer, with a live total and time left (or time over). Two in the widget picker, the timer and the timer with the next set, and both fit what they show to their size: one row high, the time and a round button; taller or wider, when your next set starts too.
 - A Live Update while the aligners are out (Android 16+): a status bar chip counting down to the limit, then up past it, plus a progress bar on the lock screen and at the top of the shade, with an "Aligners in" button.
 - Today's removals, which you can edit or delete, and a way to add a removal you forgot to time.
 - Your aligner sets: the one you're wearing, how far into it you are and when the next starts. Set them up from any set number with a length each, add more in one go, and change any set's dates: the later sets move with it, with no gaps or overlaps.
-- Detailed stats for the last 7, 14 or 30 days, which double as a preview of the wear report.
+- Stats for the last 7, 14 or 30 days, which double as a preview of the wear report.
+- A reminder on the day each new set starts, at a time you pick.
+- A log of every removal, day by day, to fix one from yesterday or earlier.
 - A shareable PDF wear report for your orthodontist: patient name, when the aligners started and when tracking began, the wear time per day for 7, 14 or 30 days, a chart against the daily goal (24 hours minus your limit), and a summary. It never includes individual removals.
 - A welcome screen: begin your aligner journey (today, an earlier day or a future one, and you can change it later) and say which set you're on, or look around first and begin tracking when you're ready.
 - Material 3 Expressive design, using the colors from your wallpaper.

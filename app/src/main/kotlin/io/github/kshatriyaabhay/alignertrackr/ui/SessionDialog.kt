@@ -121,7 +121,7 @@ private fun TimeRow(label: String, time: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TimeDialog(initial: Long, onDismiss: () -> Unit, onPick: (Int, Int) -> Unit) {
+internal fun TimeDialog(initial: Long, onDismiss: () -> Unit, onPick: (Int, Int) -> Unit) {
   val zoned = Instant.ofEpochMilli(initial).atZone(ZoneId.systemDefault())
   val state = rememberTimePickerState(
     initialHour = zoned.hour,

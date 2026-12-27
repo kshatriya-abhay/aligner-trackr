@@ -7,4 +7,5 @@
     <color name="widget_text_secondary">@android:color/system_neutral2_200</color>
     <color name="widget_button">@android:color/system_accent1_200</color>
     <color name="widget_button_text">@android:color/system_accent1_800</color>
+    <color name="widget_next">#1FFFFFFF</color>
 </resources>

@@ -38,6 +38,7 @@ object Tracker {
   const val ACTION_PUT_BACK = "io.github.kshatriyaabhay.alignertrackr.PUT_BACK"
   const val ACTION_SNOOZE = "io.github.kshatriyaabhay.alignertrackr.SNOOZE"
   const val ACTION_ALARM_DISMISSED = "io.github.kshatriyaabhay.alignertrackr.ALARM_DISMISSED"
+  const val ACTION_SET_CHANGE = "io.github.kshatriyaabhay.alignertrackr.SET_CHANGE"
   const val SNOOZE_MINUTES = 10
 
   private const val CHANNEL_RUNNING = "timer"
@@ -46,6 +47,8 @@ object Tracker {
   private const val NOTIF_LIMIT = 2
   private const val NOTIF_ALARM = 3
   private const val CHANNEL_ALARM = "put_back_alarm"
+  private const val CHANNEL_SETS = "set_change"
+  private const val NOTIF_SET = 4
 
   fun today(context: Context, now: Long = System.currentTimeMillis()): Today {
     val state = TrackerStore(context).read()
@@ -108,6 +111,11 @@ object Tracker {
         )
         enableVibration(true)
         vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+      }
+    )
+    nm.createNotificationChannel(
+      NotificationChannel(CHANNEL_SETS, "Set change reminder", NotificationManager.IMPORTANCE_HIGH).apply {
+        description = "Reminds you on the day to switch to your next set"
       }
     )
   }
@@ -288,6 +296,11 @@ object Tracker {
     }
     if (!today.state.isRunning) NotificationManagerCompat.from(context).cancel(NOTIF_ALARM)
 
+    // The next set change, at the time picked in Settings. Exact, so 9:00 means 9:00.
+    val setChange = broadcast(context, ACTION_SET_CHANGE, 24)
+    val next = if (today.state.setReminderOn) today.state.sets?.nextChange(today.state.setReminderMinute, today.now, ZoneId.systemDefault()) else null
+    if (next != null) setAlarm(am, next.second, setChange) else am.cancel(setChange)
+
     // While running, refresh once a minute so the Live Update's progress bar keeps moving.
     // Doze throttles this when the screen is off, which is fine: nobody is looking then.
     val tickIntent = broadcast(context, ACTION_TICK, 22)
@@ -328,6 +341,31 @@ object Tracker {
   private fun clock(context: Context, millis: Long): String =
     android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(millis))
 
+  /** The set change reminder: today a new set starts. Ignored if the plan moved since it was set. */
+  internal fun onSetChange(context: Context) {
+    val state = TrackerStore(context).read()
+    val zone = ZoneId.systemDefault()
+    val set = state.sets?.sets?.firstOrNull { it.start == DayMath.dayOf(System.currentTimeMillis(), zone) } ?: return
+    if (!state.setReminderOn) return
+    val nm = NotificationManagerCompat.from(context)
+    if (!nm.areNotificationsEnabled()) return
+    ensureChannels(context)
+    try {
+      nm.notify(
+        NOTIF_SET,
+        NotificationCompat.Builder(context, CHANNEL_SETS)
+          .setSmallIcon(R.drawable.ic_layers)
+          .setContentTitle("Time for set ${set.number}")
+          .setContentText("Switch to your next aligners today.")
+          .setCategory(NotificationCompat.CATEGORY_REMINDER)
+          .setAutoCancel(true)
+          .setContentIntent(openApp(context))
+          .build(),
+      )
+    } catch (_: SecurityException) {
+    }
+  }
+
   internal fun onLimitAlarm(context: Context) {
     val today = today(context)
     if (today.state.isRunning && today.overLimit) notifyLimitReached(context, today)
@@ -352,6 +390,10 @@ class TrackerReceiver : BroadcastReceiver() {
         Tracker.sync(context)
       }
       Tracker.ACTION_SNOOZE -> Tracker.snooze(context)
+      Tracker.ACTION_SET_CHANGE -> {
+        Tracker.onSetChange(context)
+        Tracker.sync(context) // sets the next one
+      }
       Tracker.ACTION_ALARM_DISMISSED -> {} // swiped away: silenced, and the alarm stays spent
       Tracker.ACTION_LIMIT -> {
         Tracker.onLimitAlarm(context)

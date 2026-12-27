@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kshatriyaabhay.alignertrackr.R
+import io.github.kshatriyaabhay.alignertrackr.Tracker
 import io.github.kshatriyaabhay.alignertrackr.data.AlignerSet
 import io.github.kshatriyaabhay.alignertrackr.data.DayMath
 import io.github.kshatriyaabhay.alignertrackr.data.SetPlan
@@ -137,18 +138,20 @@ fun SetsScreen() {
   if (settingUp) {
     SetupSetsDialog(suggestedStart = today, confirmLabel = "Save", dismissLabel = "Cancel", onDismiss = { settingUp = false }) {
       store.setSetPlan(it)
+      Tracker.sync(context) // the widget shows the next set
       settingUp = false
     }
   }
   val p = plan
   editing?.let { i ->
     if (p != null && i < p.sets.size) {
-      EditSetDialog(p, i, onDismiss = { editing = null }) { store.setSetPlan(it); editing = null }
+      EditSetDialog(p, i, onDismiss = { editing = null }) { store.setSetPlan(it); Tracker.sync(context); editing = null }
     }
   }
   if (adding && p != null) {
     AddSetsDialog(p.days.last(), onDismiss = { adding = false }) { count, each ->
       store.setSetPlan(p.plusSets(count, each))
+      Tracker.sync(context)
       adding = false
     }
   }

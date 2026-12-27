@@ -44,7 +44,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Close
@@ -99,7 +98,7 @@ import java.time.ZoneId
 import java.util.Date
 
 @Composable
-fun MainScreen(onStats: () -> Unit) {
+fun MainScreen(onStats: () -> Unit, onHistory: () -> Unit) {
   val context = LocalContext.current
   val store = remember { TrackerStore(context) }
   val state by remember { store.changes() }.collectAsStateWithLifecycle(store.read())
@@ -212,7 +211,10 @@ fun MainScreen(onStats: () -> Unit) {
       item {
         Spacer(Modifier.height(24.dp))
         HintFor(Hint.SHARE_REPORT, Modifier.padding(bottom = 16.dp))
-        StatsButton { hints.used(Hint.SHARE_REPORT); onStats() }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          NavCard("Stats", R.drawable.ic_bar_chart, MaterialShapes.Cookie4Sided, Modifier.weight(1f)) { hints.used(Hint.SHARE_REPORT); onStats() }
+          NavCard("All removals", R.drawable.ic_history, MaterialShapes.Cookie6Sided, Modifier.weight(1f), onHistory)
+        }
       }
     }
   }
@@ -464,7 +466,7 @@ internal fun SectionHeader(title: String, action: (@Composable () -> Unit)? = nu
 
 /** One removal, as an M3 Expressive segmented list item (corners tighten on press). */
 @Composable
-private fun SessionRow(s: Session, now: Long, index: Int, count: Int, onClick: () -> Unit) {
+internal fun SessionRow(s: Session, now: Long, index: Int, count: Int, onClick: () -> Unit) {
   val running = s.end == null
   val c = MaterialTheme.colorScheme
   ListItem(
@@ -540,6 +542,18 @@ internal fun LimitSetting(minutes: Int, warningDismissed: Boolean, onDismissWarn
 private fun PutBackAlarmRow(alarmAt: Long?, minutes: Int, now: Long, onChange: (Long?) -> Unit) {
   val context = LocalContext.current
   val pending = alarmAt != null && alarmAt > now
+  var changing by remember { mutableStateOf(false) }
+  if (changing && alarmAt != null) {
+    TimeDialog(
+      initial = alarmAt,
+      onDismiss = { changing = false },
+      onPick = { h, m ->
+        changing = false
+        warnIfAlarmsInexact(context)
+        onChange(DayMath.nextAt(h, m, System.currentTimeMillis(), ZoneId.systemDefault()))
+      },
+    )
+  }
   Row(
     Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp, end = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -548,6 +562,7 @@ private fun PutBackAlarmRow(alarmAt: Long?, minutes: Int, now: Long, onChange: (
       Icon(Icons.Filled.Notifications, contentDescription = "Put-back alarm", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
       Spacer(Modifier.width(8.dp))
       Text(clock(alarmAt!!), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+      androidx.compose.material3.TextButton(onClick = { changing = true }) { Text("Change") }
       androidx.compose.material3.TextButton(onClick = { onChange(null) }) { Text("Cancel") }
     } else {
       Spacer(Modifier.weight(1f))
@@ -653,18 +668,64 @@ internal fun JourneyRow(journey: LocalDate, today: LocalDate, begunOn: LocalDate
 }
 
 /** Opens the stats screen: the last days in detail, and a preview of the wear report. */
+/** Opens a screen: a shaped icon over a short label. Two sit side by side under today's list. */
 @Composable
-private fun StatsButton(onClick: () -> Unit) {
+private fun NavCard(label: String, icon: Int, shape: androidx.graphics.shapes.RoundedPolygon, modifier: Modifier, onClick: () -> Unit) {
   val c = MaterialTheme.colorScheme
-  Surface(onClick = onClick, shape = RoundedCornerShape(28.dp), color = c.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-      Box(Modifier.size(48.dp).clip(MaterialShapes.Cookie4Sided.toShape()).background(c.secondary), contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_bar_chart), contentDescription = null, tint = c.onSecondary)
+  Surface(onClick = onClick, shape = RoundedCornerShape(28.dp), color = c.secondaryContainer, modifier = modifier) {
+    Column(Modifier.padding(16.dp)) {
+      Box(Modifier.size(48.dp).clip(shape.toShape()).background(c.secondary), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, tint = c.onSecondary)
       }
-      Spacer(Modifier.width(16.dp))
-      Text("Detailed stats", style = MaterialTheme.typography.titleLargeEmphasized, color = c.onSecondaryContainer, modifier = Modifier.weight(1f))
-      Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = c.onSecondaryContainer)
+      Spacer(Modifier.height(16.dp))
+      Text(label, style = MaterialTheme.typography.titleMediumEmphasized, color = c.onSecondaryContainer, maxLines = 1)
     }
+  }
+}
+
+/**
+ * A reminder on each set's first day, at a time of day. Greyed out until sets are set up: there's
+ * no change day to remind about.
+ */
+@Composable
+internal fun SetReminderSetting(available: Boolean, on: Boolean, minuteOfDay: Int, onChange: (Boolean, Int) -> Unit) {
+  val context = LocalContext.current
+  var picking by remember { mutableStateOf(false) }
+  val enabled = available && on
+  val time = remember(minuteOfDay) {
+    java.time.LocalDate.now().atTime(minuteOfDay / 60, minuteOfDay % 60).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+  }
+  Surface(
+    shape = RoundedCornerShape(28.dp),
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    modifier = Modifier.graphicsLayer { alpha = if (available) 1f else 0.38f },
+  ) {
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+          Text("Remind me on change day", style = MaterialTheme.typography.titleMedium)
+          if (!available) Text("Set up your sets first", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        androidx.compose.material3.Switch(
+          checked = available && on,
+          enabled = available,
+          onCheckedChange = { if (it) warnIfAlarmsInexact(context); onChange(it, minuteOfDay) },
+        )
+      }
+      Spacer(Modifier.height(12.dp))
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("At", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        androidx.compose.material3.FilledTonalButton(
+          onClick = { picking = true },
+          enabled = enabled,
+          shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+        ) { Text(clock(time), style = MaterialTheme.typography.titleMedium) }
+      }
+    }
+  }
+  if (picking) {
+    TimeDialog(initial = time, onDismiss = { picking = false }, onPick = { h, m -> picking = false; onChange(true, h * 60 + m) })
   }
 }
 

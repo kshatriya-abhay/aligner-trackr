@@ -76,4 +76,14 @@ class DayMathTest {
     assertEquals("2h", formatDuration(120 * min))
     assertEquals("1:05:09", formatDuration(65 * min + 9_000, seconds = true))
   }
+
+  @Test
+  fun nextAtIsLaterTodayOrTomorrow() {
+    val zone = java.time.ZoneId.of("Asia/Kolkata")
+    val now = java.time.LocalDate.of(2026, 12, 27).atTime(10, 30).atZone(zone).toInstant().toEpochMilli()
+    val later = DayMath.nextAt(11, 5, now, zone)
+    assertEquals(35 * 60_000L, later - now)
+    val earlier = DayMath.nextAt(10, 0, now, zone)
+    assertEquals((24 * 60 - 30) * 60_000L, earlier - now)
+  }
 }

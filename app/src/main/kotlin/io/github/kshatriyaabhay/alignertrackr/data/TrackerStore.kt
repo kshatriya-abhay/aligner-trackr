@@ -32,6 +32,8 @@ class TrackerStore(context: Context) {
       alarmMinutes = prefs.getInt(KEY_ALARM_MINUTES, DEFAULT_ALARM_MINUTES),
       alarmAt = prefs.getLong(KEY_ALARM_AT, 0L).takeIf { it > 0 },
       sets = setPlan(),
+      setReminderOn = prefs.getBoolean(KEY_SET_REMINDER_ON, false),
+      setReminderMinute = prefs.getInt(KEY_SET_REMINDER_MINUTE, 9 * 60),
     )
   }
 
@@ -131,6 +133,10 @@ class TrackerStore(context: Context) {
   }
 
   /** Turn the automatic put-back alarm on or off (for future removals). */
+  fun setSetReminder(on: Boolean, minuteOfDay: Int) {
+    prefs.edit().putBoolean(KEY_SET_REMINDER_ON, on).putInt(KEY_SET_REMINDER_MINUTE, minuteOfDay.coerceIn(0, 24 * 60 - 1)).commit()
+  }
+
   fun setAlarmOn(on: Boolean) {
     prefs.edit().putBoolean(KEY_ALARM_ON, on).commit()
   }
@@ -196,6 +202,8 @@ class TrackerStore(context: Context) {
     private const val KEY_MODE = "mode"
     private const val KEY_BEGUN = "begun_on"
     private const val KEY_ALARM_ON = "alarm_on"
+    private const val KEY_SET_REMINDER_ON = "set_reminder_on"
+    private const val KEY_SET_REMINDER_MINUTE = "set_reminder_minute"
     private const val KEY_HINTS_SEEN = "hints_seen"
     private const val KEY_UPDATED_FROM_ONE = "updated_from_1_0"
     private const val KEY_LIMIT_WARNING_DISMISSED = "limit_warning_dismissed"

@@ -60,4 +60,21 @@ class SetsTest {
     assertNull(SetPlan.decode("garbage"))
     assertNull(SetPlan.decode(null))
   }
+
+  @Test
+  fun nextChangeIsTheNextSetStartAtTheReminderTime() {
+    val zone = java.time.ZoneId.of("Asia/Kolkata")
+    val plan = SetPlan(4, LocalDate.of(2026, 12, 20), listOf(14, 14, 14))
+    val at = { d: LocalDate, h: Int, m: Int -> d.atTime(h, m).atZone(zone).toInstant().toEpochMilli() }
+    // Mid set 4: set 5 on Jan 3 at 9:00.
+    assertEquals(5 to at(LocalDate.of(2027, 1, 3), 9, 0), plan.nextChange(540, at(LocalDate.of(2026, 12, 27), 10, 0), zone)?.let { it.first.number to it.second })
+    // Change day, before 9: still today's.
+    assertEquals(5, plan.nextChange(540, at(LocalDate.of(2027, 1, 3), 8, 59), zone)?.first?.number)
+    // Change day, after 9: the one after.
+    assertEquals(6, plan.nextChange(540, at(LocalDate.of(2027, 1, 3), 9, 1), zone)?.first?.number)
+    // Before the plan starts: its first set.
+    assertEquals(4, plan.nextChange(540, at(LocalDate.of(2026, 12, 1), 9, 0), zone)?.first?.number)
+    // After the last set started: none.
+    assertNull(plan.nextChange(540, at(LocalDate.of(2027, 1, 18), 0, 0), zone))
+  }
 }

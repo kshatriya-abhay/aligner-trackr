@@ -30,7 +30,7 @@ import io.github.kshatriyaabhay.alignertrackr.data.Mode
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
 import java.time.ZoneId
 
-/** The daily limit, the put-back alarm, the widget, the start date, feedback and About. */
+/** The daily limit, the put-back alarm, the set change reminder, the widget, the start date, feedback and About. */
 @Composable
 fun SettingsScreen(onAbout: () -> Unit) {
   val context = LocalContext.current
@@ -62,6 +62,12 @@ fun SettingsScreen(onAbout: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         SectionHeader("Put-back alarm")
         AlarmSetting(state.alarmOn, state.alarmMinutes, onToggle = { store.setAlarmOn(it) }, onMinutes = { store.setAlarmMinutes(it) })
+        Spacer(Modifier.height(24.dp))
+        SectionHeader("Set change reminder")
+        SetReminderSetting(state.sets != null, state.setReminderOn, state.setReminderMinute) { on, minute ->
+          store.setSetReminder(on, minute)
+          Tracker.sync(context)
+        }
         WidgetPrompt()
         val journey = state.journeySince
         val begun = state.begunOn

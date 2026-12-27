@@ -1,6 +1,7 @@
 package io.github.kshatriyaabhay.alignertrackr.data
 
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** One aligner set: worn from [start] through [end], both inclusive. */
@@ -46,6 +47,15 @@ data class SetPlan(val firstNumber: Int, val start: LocalDate, val days: List<In
     if (length < 1) return null
     return copy(days = days.toMutableList().also { it[i] = length })
   }
+
+  /**
+   * The next set change at or after [now]: the first set (after the one being worn) whose start
+   * day, at [minuteOfDay] past midnight, hasn't come yet. Null when no change is left.
+   */
+  fun nextChange(minuteOfDay: Int, now: Long, zone: ZoneId): Pair<AlignerSet, Long>? =
+    sets.asSequence()
+      .map { it to it.start.atStartOfDay(zone).plusMinutes(minuteOfDay.toLong()).toInstant().toEpochMilli() }
+      .firstOrNull { (_, at) -> at > now }
 
   /** [count] more sets after the last, [each] days each. */
   fun plusSets(count: Int, each: Int): SetPlan = copy(days = days + List(count) { each })

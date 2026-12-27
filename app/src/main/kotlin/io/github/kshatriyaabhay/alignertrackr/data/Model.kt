@@ -31,6 +31,9 @@ data class TrackerState(
   val alarmAt: Long? = null,
   /** The aligner sets, if set up. */
   val sets: SetPlan? = null,
+  /** Remind on each set's first day, at [setReminderMinute] past midnight. */
+  val setReminderOn: Boolean = false,
+  val setReminderMinute: Int = 9 * 60,
 ) {
   val isRunning: Boolean get() = runningSince != null
   val limitMs: Long get() = limitMinutes * 60_000L
@@ -69,6 +72,13 @@ object DayMath {
    * next day if it must come after [after] (an end after its start, across midnight), and moves
    * back a day if that puts it in the future (23:30 picked at 00:20 means last night).
    */
+  /** The next time the clock shows [hour]:[minute], after [now]: today, or else tomorrow. */
+  fun nextAt(hour: Int, minute: Int, now: Long, zone: ZoneId): Long {
+    var t = Instant.ofEpochMilli(now).atZone(zone).withHour(hour).withMinute(minute).withSecond(0).withNano(0)
+    if (t.toInstant().toEpochMilli() <= now) t = t.plusDays(1)
+    return t.toInstant().toEpochMilli()
+  }
+
   fun placeTime(base: Long, hour: Int, minute: Int, now: Long, zone: ZoneId, after: Long? = null): Long {
     var t = Instant.ofEpochMilli(base).atZone(zone).withHour(hour).withMinute(minute).withSecond(0).withNano(0)
     if (after != null && t.toInstant().toEpochMilli() <= after) t = t.plusDays(1)

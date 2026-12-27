@@ -1,4 +1,7 @@
 <resources>
     <string name="app_name">Aligner Trackr</string>
     <string name="widget_description">Start and stop the aligner timer and see today\'s total</string>
+    <string name="widget_label">Timer</string>
+    <string name="widget_plus_label">Timer and next set</string>
+    <string name="widget_plus_description">The aligner timer, and when your next set starts</string>
 </resources>

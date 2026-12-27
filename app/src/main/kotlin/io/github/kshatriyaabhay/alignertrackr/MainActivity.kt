@@ -23,6 +23,7 @@ import io.github.kshatriyaabhay.alignertrackr.data.DayMath
 import io.github.kshatriyaabhay.alignertrackr.data.Mode
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
 import io.github.kshatriyaabhay.alignertrackr.ui.AboutScreen
+import io.github.kshatriyaabhay.alignertrackr.ui.HistoryScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.StatsScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.WelcomeScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.warnIfAlarmsInexact
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
           when (shown) {
             "about" -> AboutScreen(onBack = { screen = null })
             "stats" -> StatsScreen(onBack = { screen = null })
+            "history" -> HistoryScreen(onBack = { screen = null })
             else -> Tabs(tab, onTab = { tab = it }, setsNew = !store.hintsSeen().contains(SETS_TAB_SEEN) && store.setPlan() == null) { shownTab ->
               saved.SaveableStateProvider(shownTab) {
                 when (shownTab) {
@@ -86,7 +88,7 @@ class MainActivity : ComponentActivity() {
                     SetsScreen()
                   }
                   "settings" -> SettingsScreen(onAbout = { screen = "about" })
-                  else -> MainScreen(onStats = { screen = "stats" })
+                  else -> MainScreen(onStats = { screen = "stats" }, onHistory = { screen = "history" })
                 }
               }
             }

@@ -10,4 +10,5 @@
     <color name="widget_button_text">@android:color/system_accent1_0</color>
     <!-- The Live Update's progress past the daily limit. -->
     <color name="live_over_limit">#FFBA1A1A</color>
+    <color name="widget_next">#14000000</color>
 </resources>
