@@ -30,6 +30,7 @@ An Android app that tracks how long your clear aligners are out of your mouth ea
 - A check for a forgotten timer: when a removal runs unusually long, the app asks if your aligners are still out.
 - A shareable PDF wear report for your orthodontist: patient name, when the aligners started and when tracking began, the wear time per day for 7, 14 or 30 days, a chart against the daily goal (24 hours minus your limit), and a summary. With sets set up, it has a page per set instead, each with that set's average, after a summary that compares the sets. It never includes individual removals.
 - A welcome screen: begin your aligner journey (today, an earlier day or a future one, and you can change it later) and say which set you're on, or look around first and begin tracking when you're ready.
+- Export everything to a file, and import it again on the same phone or a new one.
 - Material 3 Expressive design, using the colors from your wallpaper.
 
 All data stays on the device. The app has no internet permission, no accounts and no analytics. Details: [PRIVACY.md](PRIVACY.md).
@@ -56,7 +57,7 @@ mise run smoke            # the release build (R8) as a separate app, beside an 
 
 Download the APK from the [latest release](https://github.com/kshatriya-abhay/aligner-trackr/releases/latest) and open it on your phone. Every release is signed with the same key (its certificate's SHA-256 is in [release-cert.sha256](release-cert.sha256)), so updates install over it and keep your data.
 
-How releases are built, checked and published: [docs/development.md](docs/development.md). What changed in each: [CHANGELOG.md](CHANGELOG.md).
+How releases are built, checked and published: [docs/development.md](docs/development.md). What changed in each: [CHANGELOG.md](CHANGELOG.md). What's next: [ROADMAP.md](ROADMAP.md).
 
 ## Contributing
 

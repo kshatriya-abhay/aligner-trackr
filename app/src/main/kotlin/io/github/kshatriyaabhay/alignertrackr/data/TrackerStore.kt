@@ -132,6 +132,28 @@ class TrackerStore(context: Context) {
     prefs.edit().putString(KEY_SESSIONS, encode((read().sessions + session).sortedBy { it.start })).commit()
   }
 
+  /** Replaces the records and settings with [b]'s, all in one write. A removal running in the file keeps running. */
+  @Synchronized
+  fun restore(b: Backup, now: Long) {
+    val edit = prefs.edit()
+      .putString(KEY_SESSIONS, encode(b.sessions))
+      .putString(KEY_MODE, (if (b.tracking) Mode.TRACKING else Mode.EXPLORE).name)
+      .putInt(KEY_LIMIT, b.limitMinutes.coerceIn(15, 6 * 60))
+      .putBoolean(KEY_ALARM_ON, b.alarmOn)
+      .putInt(KEY_ALARM_MINUTES, b.alarmMinutes.coerceIn(5, 180))
+      .putBoolean(KEY_SET_REMINDER_ON, b.setReminderOn)
+      .putInt(KEY_SET_REMINDER_MINUTE, b.setReminderMinute.coerceIn(0, 24 * 60 - 1))
+      .putString(KEY_PATIENT, b.patientName)
+      .remove(KEY_ALARM_AT).remove(KEY_STILL_OUT).remove(KEY_LIVE_DISMISSED)
+    fun day(key: String, day: LocalDate?) = if (day == null) edit.remove(key) else edit.putLong(key, day.toEpochDay())
+    day(KEY_BEGUN, b.begunOn)
+    day(KEY_JOURNEY_SINCE, b.journeySince)
+    if (b.sets == null) edit.remove(KEY_SETS) else edit.putString(KEY_SETS, b.sets.encode())
+    val running = b.runningSince?.takeIf { it <= now }
+    if (running == null) edit.remove(KEY_RUNNING) else edit.putLong(KEY_RUNNING, running)
+    edit.commit()
+  }
+
   /** The removal (by start time) whose Live Update the user swiped away, so it isn't reposted. */
   fun liveDismissedFor(): Long = prefs.getLong(KEY_LIVE_DISMISSED, 0L)
 
