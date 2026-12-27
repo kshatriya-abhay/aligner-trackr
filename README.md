@@ -20,7 +20,7 @@ An Android app that tracks how long your clear aligners are out of your mouth ea
 - A running total of out-of-tray time that resets at local midnight. A removal that crosses midnight is split between the two days.
 - A daily limit (2 hours by default, adjustable in 15-minute steps), with an alert when you reach it.
 - A put-back alarm (on by default, 30 minutes after you take them out; adjustable), which rings as an alarm with a "10 more mins" button. Change its time while the aligners are out.
-- Home screen widgets that start and stop the timer, with a live total and time left (or time over). Two in the widget picker, the timer and the timer with the next set, and both fit what they show to their size: one row high, the time and a round button; taller or wider, when your next set starts too.
+- Home screen widgets that start and stop the timer, with the time left today, or how far past the limit you are. Two in the widget picker, the timer and the timer with the next set, and both fit what they show to their size: one row high, the time and a round button; taller or wider, when your next set starts too.
 - A Live Update while the aligners are out (Android 16+): a status bar chip counting down to the limit, then up past it, plus a progress bar on the lock screen and at the top of the shade, with an "Aligners in" button.
 - Today's removals, which you can edit or delete, and a way to add a removal you forgot to time.
 - Your aligner sets: the one you're wearing, how far into it you are and when the next starts. Set them up from any set number with a length each, add more in one go, and change any set's dates: the later sets move with it, with no gaps or overlaps.
@@ -30,7 +30,7 @@ An Android app that tracks how long your clear aligners are out of your mouth ea
 - A check for a forgotten timer: when a removal runs unusually long, the app asks if your aligners are still out.
 - A shareable PDF wear report for your orthodontist: patient name, when the aligners started and when tracking began, the wear time per day for 7, 14 or 30 days, a chart against the daily goal (24 hours minus your limit), and a summary. With sets set up, it has a page per set instead, each with that set's average, after a summary that compares the sets. It never includes individual removals.
 - A welcome screen: begin your aligner journey (today, an earlier day or a future one, and you can change it later) and say which set you're on, or look around first and begin tracking when you're ready.
-- Export everything to a file, and import it again on the same phone or a new one.
+- Backup & restore: save everything to a file and restore it on the same phone or a new one, or let the app back up by itself, daily or weekly, to Download/Aligner Trackr.
 - Material 3 Expressive design, using the colors from your wallpaper.
 
 All data stays on the device. The app has no internet permission, no accounts and no analytics. Details: [PRIVACY.md](PRIVACY.md).

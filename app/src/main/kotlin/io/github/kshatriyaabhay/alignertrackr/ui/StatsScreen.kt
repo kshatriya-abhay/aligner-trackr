@@ -2,7 +2,6 @@
 
 package io.github.kshatriyaabhay.alignertrackr.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -93,7 +92,6 @@ private val PERIODS = listOf(7, 14, 30)
  */
 @Composable
 fun StatsScreen(onBack: () -> Unit) {
-  BackHandler(onBack = onBack)
   val context = LocalContext.current
   val store = remember { TrackerStore(context) }
   val state by remember { store.changes() }.collectAsStateWithLifecycle(store.read())

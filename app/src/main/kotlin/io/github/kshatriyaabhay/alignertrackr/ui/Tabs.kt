@@ -2,10 +2,6 @@
 
 package io.github.kshatriyaabhay.alignertrackr.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,9 +26,9 @@ import io.github.kshatriyaabhay.alignertrackr.R
 /** Marks the Sets tab as visited, in the store's hints-seen set: until then it wears a badge. */
 const val SETS_TAB_SEEN = "SETS_TAB"
 
-/** The three tabs, Time, Sets and Settings, in an M3 Expressive short navigation bar. */
+/** The three tabs, Time, Sets and Settings, in an M3 Expressive short navigation bar. Back goes to Time first, if [backToFirst]. */
 @Composable
-fun Tabs(tab: String, onTab: (String) -> Unit, setsNew: Boolean, content: @Composable (String) -> Unit) {
+fun Tabs(tab: String, onTab: (String) -> Unit, backToFirst: Boolean, setsNew: Boolean, content: @Composable (String) -> Unit) {
   Scaffold(
     bottomBar = {
       ShortNavigationBar {
@@ -44,7 +40,7 @@ fun Tabs(tab: String, onTab: (String) -> Unit, setsNew: Boolean, content: @Compo
   ) { padding ->
     // The bar takes the navigation bar's inset, so each tab's own Scaffold doesn't add it again.
     Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-      AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { content(it) }
+      Pages(tab, back = if (backToFirst && tab != "time") "time" else null, onBack = { onTab("time") }, motion = PageMotion.FADE) { content(it) }
     }
   }
 }

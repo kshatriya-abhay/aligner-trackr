@@ -35,6 +35,9 @@ class TrackerStore(context: Context) {
       setReminderOn = prefs.getBoolean(KEY_SET_REMINDER_ON, false),
       setReminderMinute = prefs.getInt(KEY_SET_REMINDER_MINUTE, 9 * 60),
       stillOutAt = prefs.getLong(KEY_STILL_OUT, 0L).takeIf { it > 0 },
+      autoBackup = prefs.getString(KEY_AUTO_BACKUP, null)?.let { runCatching { AutoBackupEvery.valueOf(it) }.getOrNull() } ?: AutoBackupEvery.OFF,
+      lastBackupOn = day(KEY_LAST_BACKUP),
+      backupFailed = prefs.getBoolean(KEY_BACKUP_FAILED, false),
     )
   }
 
@@ -144,6 +147,7 @@ class TrackerStore(context: Context) {
       .putBoolean(KEY_SET_REMINDER_ON, b.setReminderOn)
       .putInt(KEY_SET_REMINDER_MINUTE, b.setReminderMinute.coerceIn(0, 24 * 60 - 1))
       .putString(KEY_PATIENT, b.patientName)
+      .putString(KEY_AUTO_BACKUP, b.autoBackup.name)
       .remove(KEY_ALARM_AT).remove(KEY_STILL_OUT).remove(KEY_LIVE_DISMISSED)
     fun day(key: String, day: LocalDate?) = if (day == null) edit.remove(key) else edit.putLong(key, day.toEpochDay())
     day(KEY_BEGUN, b.begunOn)
@@ -171,6 +175,20 @@ class TrackerStore(context: Context) {
   /** Remind on each set's first day, at [minuteOfDay] past midnight. */
   fun setSetReminder(on: Boolean, minuteOfDay: Int) {
     prefs.edit().putBoolean(KEY_SET_REMINDER_ON, on).putInt(KEY_SET_REMINDER_MINUTE, minuteOfDay.coerceIn(0, 24 * 60 - 1)).commit()
+  }
+
+  /** Turning it on makes the next check back up at once. */
+  fun setAutoBackup(every: AutoBackupEvery) {
+    val edit = prefs.edit().putString(KEY_AUTO_BACKUP, every.name).remove(KEY_BACKUP_FAILED)
+    if (read().autoBackup == AutoBackupEvery.OFF) edit.remove(KEY_LAST_BACKUP)
+    edit.commit()
+  }
+
+  /** Saved [on] that day, or null if it failed: then the last good day stays, and it's still due. */
+  fun setBackupResult(on: LocalDate?) {
+    val edit = prefs.edit().putBoolean(KEY_BACKUP_FAILED, on == null)
+    if (on != null) edit.putLong(KEY_LAST_BACKUP, on.toEpochDay())
+    edit.commit()
   }
 
   /** Turn the automatic put-back alarm on or off (for future removals). */
@@ -242,6 +260,9 @@ class TrackerStore(context: Context) {
     private const val KEY_ALARM_AT = "alarm_at"
     private const val KEY_JOURNEY_SINCE = "journey_since"
     private const val KEY_SETS = "sets"
+    private const val KEY_AUTO_BACKUP = "auto_backup"
+    private const val KEY_LAST_BACKUP = "last_backup_on"
+    private const val KEY_BACKUP_FAILED = "backup_failed"
     private const val KEY_STILL_OUT = "still_out_at"
 
     /**

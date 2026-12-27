@@ -6,27 +6,44 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.github.kshatriyaabhay.alignertrackr.AutoBackup
 import io.github.kshatriyaabhay.alignertrackr.Tracker
+import io.github.kshatriyaabhay.alignertrackr.data.AutoBackupEvery
 import io.github.kshatriyaabhay.alignertrackr.data.Backup
 import io.github.kshatriyaabhay.alignertrackr.data.DayMath
+import io.github.kshatriyaabhay.alignertrackr.data.TrackerState
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,9 +53,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** Export everything to a file the user picks a place for, or replace everything from one. [onMessage] says how it went. */
+/** Automatic backups; back everything up to a place the user picks, or replace everything from a backup. [onMessage] says how it went. */
 @Composable
-internal fun DataSection(onMessage: (String) -> Unit) {
+internal fun BackupSection(state: TrackerState, today: LocalDate, onMessage: (String) -> Unit) {
   val context = LocalContext.current
   val store = remember { TrackerStore(context) }
   val scope = rememberCoroutineScope()
@@ -46,8 +63,9 @@ internal fun DataSection(onMessage: (String) -> Unit) {
 
   val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
     if (uri != null) scope.launch {
-      val json = Backup.of(store.read(), store.patientName()).toJson(System.currentTimeMillis())
-      onMessage(if (write(context, uri, json)) "File exported" else "Couldn't save the file")
+      val backup = Backup.of(store.read(), store.patientName())
+      val saved = write(context, uri, backup.toJson(System.currentTimeMillis())) && read(context, uri)?.let(backup::matches) == true
+      onMessage(if (saved) "Backup saved" else "Couldn't save the backup")
     }
   }
   val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -55,42 +73,98 @@ internal fun DataSection(onMessage: (String) -> Unit) {
       when (val r = read(context, uri)?.let(Backup::parse)) {
         null -> onMessage("Couldn't open the file")
         is Backup.Result.Ok -> found = r.backup
-        Backup.Result.Newer -> onMessage("This file needs a newer version of the app")
-        Backup.Result.Unreadable -> onMessage("This isn't an Aligner Trackr file, or it's damaged")
+        Backup.Result.Newer -> onMessage("This backup needs a newer version of the app")
+        Backup.Result.Unreadable -> onMessage("This isn't an Aligner Trackr backup, or it's damaged")
       }
     }
   }
 
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    AutoBackupSetting(state, today) { every ->
+      store.setAutoBackup(every)
+      scope.launch {
+        if (!withContext(Dispatchers.IO) { AutoBackup.runIfDue(context) }) onMessage("Couldn't save the backup")
+      }
+    }
     val colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ListItem(
       onClick = { runCatching { export.launch("aligner-trackr-${LocalDate.now()}.json") }.onFailure { onMessage("No app here can save files") } },
-      shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+      shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
       colors = colors,
-    ) { Text("Export file") }
+    ) { Text("Back up now") }
     ListItem(
       // Any type: file apps don't agree on what a .json file is. The contents decide.
       onClick = { runCatching { import.launch(arrayOf("*/*")) }.onFailure { onMessage("No app here can open files") } },
-      shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+      shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
       colors = colors,
-    ) { Text("Import file") }
+    ) { Text("Restore") }
   }
 
   found?.let { b ->
     AlertDialog(
       onDismissRequest = { found = null },
-      title = { Text("Replace everything?") },
-      text = { Text("The file has ${contents(b)}. Importing it replaces all removals, sets and settings in the app now.") },
+      title = { Text("Restore this backup?") },
+      text = { Text("It has ${contents(b)}. Restoring it replaces all removals, sets and settings in the app now.") },
       confirmButton = {
         TextButton(onClick = {
           found = null
           store.restore(b, System.currentTimeMillis())
           Tracker.sync(context)
-          onMessage("File imported")
-        }) { Text("Replace") }
+          onMessage("Backup restored")
+        }) { Text("Restore") }
       },
       dismissButton = { TextButton(onClick = { found = null }) { Text("Cancel") } },
     )
+  }
+}
+
+/** The switch and where backups go, and once on, how often and when the last one was. */
+@Composable
+private fun AutoBackupSetting(state: TrackerState, today: LocalDate, onChange: (AutoBackupEvery) -> Unit) {
+  val every = state.autoBackup
+  val on = every != AutoBackupEvery.OFF
+  Surface(
+    shape = ListItemDefaults.segmentedShapes(index = 0, count = 3).shape,
+    color = MaterialTheme.colorScheme.surfaceContainer,
+  ) {
+    Column(Modifier.fillMaxWidth().padding(16.dp).animateContentSize()) {
+      Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { onChange(if (it) AutoBackupEvery.DAILY else AutoBackupEvery.OFF) },
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column(Modifier.weight(1f)) {
+          Text("Automatic backup", style = MaterialTheme.typography.bodyLarge)
+          Text("Download/${AutoBackup.FOLDER}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = on, onCheckedChange = null)
+      }
+      if (on) {
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+          listOf(AutoBackupEvery.DAILY to "Daily", AutoBackupEvery.WEEKLY to "Weekly").forEachIndexed { i, (option, label) ->
+            ToggleButton(
+              checked = every == option,
+              onCheckedChange = { onChange(option) },
+              modifier = Modifier.weight(1f),
+              shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            ) { Text(label) }
+          }
+        }
+        val last = state.lastBackupOn
+        if (state.backupFailed || last != null) {
+          Spacer(Modifier.height(12.dp))
+          Text(
+            when {
+              state.backupFailed -> "The last backup failed"
+              last == today -> "Last backup: today"
+              else -> "Last backup: ${last?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (state.backupFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+    }
   }
 }
 

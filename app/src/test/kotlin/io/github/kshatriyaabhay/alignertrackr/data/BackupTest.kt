@@ -18,6 +18,7 @@ class BackupTest {
     setReminderOn = true,
     setReminderMinute = 555,
     patientName = "Zoë \"Z\" O'Neil",
+    autoBackup = AutoBackupEvery.WEEKLY,
   )
 
   @Test fun everythingComesBack() {
@@ -40,6 +41,31 @@ class BackupTest {
     assertEquals(Backup.Result.Unreadable, Backup.parse(json.replaceFirst("\"out\": \"2025", "\"out\": \"2027"))) // out after in
     assertEquals(Backup.Result.Unreadable, Backup.parse(json.replaceFirst("\"out\": \"2025", "\"out\": \"x")))
     assertEquals(Backup.Result.Unreadable, Backup.parse(json.replace("\"first\": 3", "\"first\": 0")))
+  }
+
+  @Test fun readBackMustMatch() {
+    val json = full.toJson(0)
+    assertEquals(true, full.matches(json))
+    assertEquals(false, full.matches(json.dropLast(2)))
+    assertEquals(false, full.matches(full.copy(limitMinutes = 60).toJson(0)))
+  }
+
+  @Test fun emptyMeansNothingRecorded() {
+    val none = full.copy(sessions = emptyList(), runningSince = null, sets = null)
+    assertEquals(true, none.isEmpty)
+    assertEquals(false, none.copy(runningSince = 1).isEmpty)
+    assertEquals(false, none.copy(sets = full.sets).isEmpty)
+  }
+
+  @Test fun automaticBackupsAreDue() {
+    val day = LocalDate.of(2026, 12, 27)
+    assertEquals(false, AutoBackupEvery.OFF.isDue(null, day))
+    assertEquals(true, AutoBackupEvery.WEEKLY.isDue(null, day))
+    assertEquals(false, AutoBackupEvery.DAILY.isDue(day, day))
+    assertEquals(true, AutoBackupEvery.DAILY.isDue(day.minusDays(1), day))
+    assertEquals(false, AutoBackupEvery.WEEKLY.isDue(day.minusDays(6), day))
+    assertEquals(true, AutoBackupEvery.WEEKLY.isDue(day.minusDays(7), day))
+    assertEquals(true, AutoBackupEvery.WEEKLY.isDue(day.plusDays(1), day)) // the clock went back
   }
 
   @Test fun laterFormatIsNamedAsSuch() {

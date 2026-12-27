@@ -16,7 +16,7 @@ import io.github.kshatriyaabhay.alignertrackr.Today
 import io.github.kshatriyaabhay.alignertrackr.Tracker
 
 /**
- * Home screen widget. The two Chronometers tick on their own while the aligners are out, so the
+ * Home screen widget. Its Chronometer ticks on its own while the aligners are out, so the
  * widget only needs redrawing on toggles, at the limit, and at midnight.
  */
 open class TimerWidget : AppWidgetProvider() {
@@ -92,30 +92,26 @@ open class TimerWidget : AppWidgetProvider() {
           else -> R.drawable.widget_bg_idle
         },
       )
-      v.setTextViewText(R.id.widget_status, if (running) "Aligners out" else "Aligners in")
-
-      // Total out today: counts up while running.
-      v.setChronometer(R.id.widget_total, Tracker.chronoBase(now - today.totalMs, now), null, running)
-
-      if (today.overLimit) {
-        // Time over the limit: counts up from the moment the limit was crossed.
-        v.setChronometerCountDown(R.id.widget_remaining, false)
-        v.setChronometer(R.id.widget_remaining, Tracker.chronoBase(now + today.remainingMs, now), "%s over limit", running)
+      // One time: what's left today, or once that's used up, how far past the limit.
+      val compact = layout == R.layout.widget_timer_compact || layout == R.layout.widget_timer_compact_wide
+      v.setTextViewText(
+        R.id.widget_status,
+        when {
+          today.overLimit -> "Time exceeded"
+          compact -> "Left today"
+          else -> "Time left today"
+        },
+      )
+      if (running) {
+        // Counts down to the limit, then up from the moment it was crossed.
+        v.setChronometerCountDown(R.id.widget_time, !today.overLimit)
+        v.setChronometer(R.id.widget_time, Tracker.chronoBase(now + today.remainingMs, now), null, true)
       } else {
-        // Time left: counts down toward the limit while running.
-        v.setChronometerCountDown(R.id.widget_remaining, true)
-        v.setChronometer(R.id.widget_remaining, Tracker.chronoBase(now + today.remainingMs, now), "%s left", running)
-      }
-
-      if (!running) {
         // A stopped Chronometer works out its text from the time it's drawn, and the launcher
-        // redraws widgets on its own (after the phone sits idle, say), so the numbers would drift
+        // redraws widgets on its own (after the phone sits idle, say), so the time would drift
         // by however long it has been. When nothing is counting, show fixed text instead.
-        v.setTextViewText(R.id.widget_total, elapsed(today.totalMs))
-        v.setTextViewText(
-          R.id.widget_remaining,
-          if (today.overLimit) "${elapsed(-today.remainingMs)} over limit" else "${elapsed(today.remainingMs)} left",
-        )
+        v.setChronometer(R.id.widget_time, Tracker.chronoBase(now, now), null, false)
+        v.setTextViewText(R.id.widget_time, elapsed(kotlin.math.abs(today.remainingMs)))
       }
 
       v.setTextViewText(R.id.widget_button, if (running) "Put in" else "Take out")

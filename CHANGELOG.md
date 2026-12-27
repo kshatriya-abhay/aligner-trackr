@@ -11,7 +11,9 @@
 - **A report page per set.** With sets set up, the PDF has a page for each, with that set's average wear time and days on goal, after a summary page: a bar per set for its average, with a red dot above it for each day below the goal. Share all sets or just the current one.
 - **Forgot to stop the timer?** When a removal runs an hour past your limit (and at least 3 hours), the app asks if your aligners are still out, and lets you enter when they went back in.
 - **No overlapping removals.** A removal that overlaps another can't be saved, so no time is counted twice.
-- **Import and export.** Under Your data in Settings: save your removals, sets and settings to a file, and bring them back on this phone or a new one. Importing shows what's in the file before it replaces anything.
+- **Backup & restore**, in Settings. Save your removals, sets and settings to a file, and restore them on this phone or a new one. Restoring shows what's in the backup before it replaces anything. Automatic backup saves one daily or weekly to Download/Aligner Trackr, checks that it can be read back, and keeps the newest 10.
+- **One time on the widget**: how much is left today, or once that's used up, the time exceeded. It used to show the time out as well.
+- **Back shows where it leads.** Swipe back slowly and the page follows your finger, with the one behind it showing; swipe the other way to stay. From Sets or Settings, back goes to Time before leaving the app.
 - **Getting started is full screen**, and asks for your current set and the total.
 - **Hold to take out, hold to put in.** The main button now needs a long press, so a stray tap can't start or stop the timer. It fills up while you hold it; a short tap buzzes, shakes it and says to hold. The widget and the notification's button still work with a tap.
 - **The timer shows on the lock screen.** It was a silent notification, which Android leaves off the lock screen; it's now a normal one that still makes no sound. If your lock screen hides sensitive content, it shows the times and progress anyway, as "Out" instead of "Aligners out".

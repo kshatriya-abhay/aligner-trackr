@@ -13,15 +13,17 @@ In the app's private storage, which other apps can't read:
 - the day you started (or will start) wearing aligners, and the day the app began tracking;
 - whether the timer is running, and whether you dismissed its Live Update.
 
-Uninstalling the app deletes all of it.
+Uninstalling the app deletes all of it, but not backup files (see below).
 
-## Backups
+## Android backups
 
 If Android backup is on for your phone, Android includes this data in your device backup (stored by Google and encrypted with your screen lock), and restores it when you set up a new phone. Turn off backup in your phone's settings to keep it out.
 
-## Exported files
+## Backup files
 
-**Export file** in Settings saves a copy of your removals, sets, dates, settings and the patient name to a place you pick. The file isn't encrypted, so anyone who can open it can read it. The app doesn't keep track of it afterwards; delete it yourself when you no longer need it.
+**Back up now** in Settings saves a copy of your removals, sets, dates, settings and the patient name to a place you pick. The file isn't encrypted, so anyone who can open it can read it. The app doesn't keep track of it afterwards; delete it yourself when you no longer need it.
+
+**Automatic backup**, off unless you turn it on, saves the same file to Download/Aligner Trackr daily or weekly, and deletes its own older ones past the newest 10. Files in Download stay on the phone when you uninstall the app, and apps you've allowed to manage all files can read them.
 
 ## Wear reports
 

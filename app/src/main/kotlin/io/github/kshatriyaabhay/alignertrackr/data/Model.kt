@@ -12,6 +12,15 @@ data class Session(val start: Long, val end: Long?) {
 /** Where the user is in onboarding: not chosen yet, trying the app out, or tracking for real. */
 enum class Mode { WELCOME, EXPLORE, TRACKING }
 
+/** How often to export to the app's folder in Download. */
+enum class AutoBackupEvery(val days: Int) {
+  OFF(0), DAILY(1), WEEKLY(7);
+
+  /** Whether a backup is due on [today], after the one on [last]. One dated ahead (the clock was changed) doesn't count. */
+  fun isDue(last: LocalDate?, today: LocalDate): Boolean =
+    this != OFF && (last == null || last.isAfter(today) || !today.isBefore(last.plusDays(days.toLong())))
+}
+
 data class TrackerState(
   val sessions: List<Session>, // completed sessions, oldest first
   val runningSince: Long?,
@@ -36,6 +45,10 @@ data class TrackerState(
   val setReminderMinute: Int = 9 * 60,
   /** When the user last said the aligners are still out, if they were asked. */
   val stillOutAt: Long? = null,
+  val autoBackup: AutoBackupEvery = AutoBackupEvery.OFF,
+  /** The day of the last automatic backup that worked, and whether a later one failed. */
+  val lastBackupOn: LocalDate? = null,
+  val backupFailed: Boolean = false,
 ) {
   val isRunning: Boolean get() = runningSince != null
 

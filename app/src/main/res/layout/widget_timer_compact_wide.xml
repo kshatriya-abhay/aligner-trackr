@@ -22,23 +22,18 @@
             android:id="@+id/widget_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:visibility="gone" />
+            android:maxLines="1"
+            android:text="Left today"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="12sp" />
 
         <Chronometer
-            android:id="@+id/widget_total"
+            android:id="@+id/widget_time"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-medium"
             android:textColor="@color/widget_text"
             android:textSize="24sp" />
-
-        <Chronometer
-            android:id="@+id/widget_remaining"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="12sp" />
     </LinearLayout>
 
     <LinearLayout

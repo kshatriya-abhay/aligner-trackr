@@ -34,7 +34,7 @@ import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 
-/** The daily limit, the put-back alarm, the set change reminder, the widget, the start date, import and export, feedback and About. */
+/** The daily limit, the put-back alarm, the set change reminder, the widget, the start date, backup and restore, feedback and About. */
 @Composable
 fun SettingsScreen(onAbout: () -> Unit) {
   val context = LocalContext.current
@@ -84,8 +84,8 @@ fun SettingsScreen(onAbout: () -> Unit) {
           JourneyRow(journey, today, begun) { store.setJourneySince(it) }
         }
         Spacer(Modifier.height(24.dp))
-        SectionHeader("Your data")
-        DataSection { scope.launch { snackbar.showSnackbar(it) } }
+        SectionHeader("Backup & restore")
+        BackupSection(state, today) { scope.launch { snackbar.showSnackbar(it) } }
       }
       aboutSection(onAbout)
     }

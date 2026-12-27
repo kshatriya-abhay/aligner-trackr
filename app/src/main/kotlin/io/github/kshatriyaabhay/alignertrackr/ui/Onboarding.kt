@@ -2,12 +2,7 @@
 
 package io.github.kshatriyaabhay.alignertrackr.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
@@ -84,10 +79,17 @@ import java.time.format.FormatStyle
 @Composable
 fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, alarmMinutes: Int, onBegin: (Begin) -> Unit, onExplore: () -> Unit) {
   var beginning by rememberSaveable { mutableStateOf(false) }
-  if (beginning) {
-    BeginScreen(begunOn = loggedSince ?: today, clearsRecords = false, alarmMinutes = alarmMinutes, onClose = { beginning = false }, onDone = onBegin)
-    return
+  Pages(beginning, back = if (beginning) false else null, onBack = { beginning = false }, depth = { if (it) 1 else 0 }) { shown ->
+    if (shown) {
+      BeginScreen(begunOn = loggedSince ?: today, clearsRecords = false, alarmMinutes = alarmMinutes, onClose = { beginning = false }, onDone = onBegin)
+    } else {
+      Welcome(loggedSince, onBegin = { beginning = true }, onExplore = onExplore)
+    }
   }
+}
+
+@Composable
+private fun Welcome(loggedSince: LocalDate?, onBegin: () -> Unit, onExplore: () -> Unit) {
   val c = MaterialTheme.colorScheme
   Surface(Modifier.fillMaxSize(), color = c.surface) {
     Column(
@@ -126,7 +128,7 @@ fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, alarmMinutes: Int, 
       Spacer(Modifier.weight(1f))
       Spacer(Modifier.height(24.dp))
       Button(
-        onClick = { beginning = true },
+        onClick = onBegin,
         modifier = Modifier.fillMaxWidth().height(64.dp),
         shapes = ButtonDefaults.shapes(),
       ) { Text("Begin aligner journey", style = MaterialTheme.typography.titleMedium) }
@@ -161,7 +163,6 @@ fun BeginScreen(begunOn: LocalDate, clearsRecords: Boolean, alarmMinutes: Int, o
   var sets by rememberSaveable { mutableStateOf<String?>(null) } // SetPlan.encode(), while the form is complete
   var minutes by rememberSaveable { mutableIntStateOf(alarmMinutes) }
   val back: () -> Unit = { if (step == 0) onClose() else step -= 1 }
-  BackHandler(onBack = back)
   fun finish(alarm: Boolean) = onDone(Begin(LocalDate.ofEpochDay(journey!!), alarm, minutes, SetPlan.decode(sets)))
 
   Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -173,7 +174,8 @@ fun BeginScreen(begunOn: LocalDate, clearsRecords: Boolean, alarmMinutes: Int, o
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.weight(1f))
       }
       val kept = rememberSaveableStateHolder() // what was entered, when going back a step
-      AnimatedContent(step, Modifier.weight(1f), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "step") { shown ->
+      // From the first step, back is left to the screen this one was opened from.
+      Pages(step, back = if (step > 0) step - 1 else null, onBack = back, Modifier.weight(1f), PageMotion.STEP, depth = { it }) { shown ->
         kept.SaveableStateProvider(shown) {
           Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp)) {
             when (shown) {

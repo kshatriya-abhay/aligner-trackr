@@ -2,7 +2,6 @@
 
 package io.github.kshatriyaabhay.alignertrackr.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -166,7 +165,6 @@ private fun SectionHeaderText(title: String) {
 /** Version, source, privacy, the disclaimer, and the licenses of the app and its libraries. */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
-  BackHandler(onBack = onBack)
   val context = LocalContext.current
   val uris = LocalUriHandler.current
   val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }

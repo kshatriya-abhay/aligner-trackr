@@ -453,7 +453,17 @@ class TrackerReceiver : BroadcastReceiver() {
         Tracker.sync(context)
       }
       // Midnight, boot (elapsedRealtime restarts, so chronometer bases are stale), clock or zone changes.
-      else -> Tracker.sync(context)
+      else -> {
+        Tracker.sync(context)
+        val pending = goAsync()
+        kotlin.concurrent.thread {
+          try {
+            AutoBackup.runIfDue(context)
+          } finally {
+            pending.finish()
+          }
+        }
+      }
     }
   }
 }

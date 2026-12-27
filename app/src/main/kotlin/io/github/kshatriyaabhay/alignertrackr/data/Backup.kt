@@ -19,7 +19,14 @@ data class Backup(
   val setReminderOn: Boolean,
   val setReminderMinute: Int,
   val patientName: String,
+  val autoBackup: AutoBackupEvery,
 ) {
+  /** Nothing recorded: not worth an automatic backup, which would push out one that has something. */
+  val isEmpty: Boolean get() = sessions.isEmpty() && runningSince == null && sets == null
+
+  /** Whether [text], read back from where this was saved, restores to exactly this. */
+  fun matches(text: String): Boolean = parse(text) == Result.Ok(this)
+
   fun toJson(now: Long): String = JSONObject()
     .put("app", APP)
     .put("version", VERSION)
@@ -31,6 +38,7 @@ data class Backup(
     .put("dailyLimitMinutes", limitMinutes)
     .put("putBackAlarm", JSONObject().put("on", alarmOn).put("minutes", alarmMinutes))
     .put("setReminder", JSONObject().put("on", setReminderOn).put("minuteOfDay", setReminderMinute))
+    .put("autoBackup", autoBackup.name.lowercase())
     .putOpt("sets", sets?.let { JSONObject().put("first", it.firstNumber).put("start", it.start.toString()).put("days", JSONArray(it.days)) })
     .putOpt("outSince", runningSince?.let { Instant.ofEpochMilli(it).toString() })
     .put(
@@ -66,6 +74,7 @@ data class Backup(
       setReminderOn = s.setReminderOn,
       setReminderMinute = s.setReminderMinute,
       patientName = patientName,
+      autoBackup = s.autoBackup,
     )
 
     fun parse(text: String): Result = runCatching {
@@ -101,6 +110,7 @@ data class Backup(
           setReminderOn = reminder.getBoolean("on"),
           setReminderMinute = reminder.getInt("minuteOfDay"),
           patientName = o.getString("patientName"),
+          autoBackup = AutoBackupEvery.valueOf(o.getString("autoBackup").uppercase()),
         ),
       )
     }.getOrDefault(Result.Unreadable)

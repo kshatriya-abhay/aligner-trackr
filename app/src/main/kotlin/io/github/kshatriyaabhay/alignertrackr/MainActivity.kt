@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kshatriyaabhay.alignertrackr.data.DayMath
 import io.github.kshatriyaabhay.alignertrackr.data.Mode
+import io.github.kshatriyaabhay.alignertrackr.data.TrackerState
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
 import io.github.kshatriyaabhay.alignertrackr.ui.AboutScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.Begin
@@ -30,8 +32,10 @@ import io.github.kshatriyaabhay.alignertrackr.ui.StillOutCheck
 import io.github.kshatriyaabhay.alignertrackr.ui.StatsScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.WelcomeScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.warnIfAlarmsInexact
+import java.time.LocalDate
 import java.time.ZoneId
 import io.github.kshatriyaabhay.alignertrackr.ui.MainScreen
+import io.github.kshatriyaabhay.alignertrackr.ui.Pages
 import io.github.kshatriyaabhay.alignertrackr.ui.SETS_TAB_SEEN
 import io.github.kshatriyaabhay.alignertrackr.ui.SetsScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.SettingsScreen
@@ -64,48 +68,20 @@ class MainActivity : ComponentActivity() {
           askForNotifications()
           if (begin.alarmOn) warnIfAlarmsInexact(this)
         }
-        if (state.mode == Mode.WELCOME) {
-          WelcomeScreen(
-            today = today,
-            loggedSince = remember { store.firstLoggedDay(zone) },
-            alarmMinutes = state.alarmMinutes,
-            onBegin = { begin(it, keepRecords = true) },
-            onExplore = { store.explore(); askForNotifications() },
-          )
-          return@AlignerTrackrTheme
-        }
-        // A tab of the navigation bar, or a screen opened from one (which hides the bar).
-        var tab by rememberSaveable { mutableStateOf("time") }
-        var screen by rememberSaveable { mutableStateOf<String?>(null) }
-        // Keeps each screen's saved state (scroll positions) while it's hidden.
-        val saved = rememberSaveableStateHolder()
-        AnimatedContent(screen ?: "tabs", transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { shown ->
-          when (shown) {
-            "about" -> AboutScreen(onBack = { screen = null })
-            "stats" -> StatsScreen(onBack = { screen = null })
-            "begin" -> BeginScreen(
-              begunOn = today,
-              clearsRecords = true,
+        // Fades, once the welcome screen is done with, into the app.
+        AnimatedContent(state.mode == Mode.WELCOME, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "welcome") { welcome ->
+          if (welcome) {
+            WelcomeScreen(
+              today = today,
+              loggedSince = remember { store.firstLoggedDay(zone) },
               alarmMinutes = state.alarmMinutes,
-              onClose = { screen = null },
-              onDone = { begin(it, keepRecords = false); screen = null },
+              onBegin = { begin(it, keepRecords = true) },
+              onExplore = { store.explore(); askForNotifications() },
             )
-            "history" -> HistoryScreen(onBack = { screen = null })
-            else -> Tabs(tab, onTab = { tab = it }, setsNew = !store.hintsSeen().contains(SETS_TAB_SEEN) && store.setPlan() == null) { shownTab ->
-              saved.SaveableStateProvider(shownTab) {
-                when (shownTab) {
-                  "sets" -> {
-                    LaunchedEffect(Unit) { store.markHintSeen(SETS_TAB_SEEN) }
-                    SetsScreen()
-                  }
-                  "settings" -> SettingsScreen(onAbout = { screen = "about" })
-                  else -> MainScreen(onStats = { screen = "stats" }, onHistory = { screen = "history" }, onBegin = { screen = "begin" })
-                }
-              }
-            }
+          } else {
+            App(store, state, today) { begin(it, keepRecords = false) }
           }
         }
-        if (screen != "begin") StillOutCheck(state)
       }
     }
   }
@@ -121,5 +97,48 @@ class MainActivity : ComponentActivity() {
   override fun onResume() {
     super.onResume()
     Tracker.sync(this)
+    kotlin.concurrent.thread { AutoBackup.runIfDue(applicationContext) }
   }
+}
+
+/** Everything past the welcome screen: the tabs, and the screens opened from them. */
+@Composable
+private fun App(store: TrackerStore, state: TrackerState, today: LocalDate, onBegin: (Begin) -> Unit) {
+  // A tab of the navigation bar, or a screen opened from one (which hides the bar).
+  var tab by rememberSaveable { mutableStateOf("time") }
+  var screen by rememberSaveable { mutableStateOf<String?>(null) }
+  // Keeps each screen's saved state (scroll positions) while it's hidden.
+  val saved = rememberSaveableStateHolder()
+  Pages(
+    screen ?: "tabs",
+    back = if (screen != null) "tabs" else null,
+    onBack = { screen = null },
+    depth = { if (it == "tabs") 0 else 1 },
+  ) { shown ->
+    when (shown) {
+      "about" -> AboutScreen(onBack = { screen = null })
+      "stats" -> StatsScreen(onBack = { screen = null })
+      "begin" -> BeginScreen(
+        begunOn = today,
+        clearsRecords = true,
+        alarmMinutes = state.alarmMinutes,
+        onClose = { screen = null },
+        onDone = { onBegin(it); screen = null },
+      )
+      "history" -> HistoryScreen(onBack = { screen = null })
+      else -> Tabs(tab, onTab = { tab = it }, backToFirst = screen == null, setsNew = !store.hintsSeen().contains(SETS_TAB_SEEN) && store.setPlan() == null) { shownTab ->
+        saved.SaveableStateProvider(shownTab) {
+          when (shownTab) {
+            "sets" -> {
+              LaunchedEffect(Unit) { store.markHintSeen(SETS_TAB_SEEN) }
+              SetsScreen()
+            }
+            "settings" -> SettingsScreen(onAbout = { screen = "about" })
+            else -> MainScreen(onStats = { screen = "stats" }, onHistory = { screen = "history" }, onBegin = { screen = "begin" })
+          }
+        }
+      }
+    }
+  }
+  if (screen != "begin") StillOutCheck(state)
 }
