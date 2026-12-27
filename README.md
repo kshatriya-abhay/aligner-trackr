@@ -57,7 +57,13 @@ mise run smoke            # the release build (R8) as a separate app, beside an 
 
 ## Installing
 
-Download the APK from the [latest release](https://github.com/kshatriya-abhay/aligner-trackr/releases/latest) and open it on your phone. For the watch, install `aligner-trackr-wear-<version>.apk` from the same release [over adb](docs/development.md#on-a-watch), then open the app on both once. Every release is signed with the same key (its certificate's SHA-256 is in [release-cert.sha256](release-cert.sha256)), so updates install over it and keep your data.
+Download the APK from the [latest release](https://github.com/kshatriya-abhay/aligner-trackr/releases/latest) and open it on your phone. Every release is signed with the same key (its certificate's SHA-256 is in [release-cert.sha256](release-cert.sha256)), so updates install over it and keep your data.
+
+### Wear OS app
+
+The watch app is optional and works with the phone app. It needs Wear OS 3 or later. Download `aligner-trackr-wear-<version>.apk` from the same release as your phone app. We recommend installing it on the watch with adb: [the steps](docs/development.md#on-a-watch). Install the watch APK only on a Wear OS watch.
+
+Then open Aligner Trackr on both once. The phone app shows **Wear OS companion paired** at the end of Settings.
 
 How releases are built, checked and published: [docs/development.md](docs/development.md). What changed in each: [CHANGELOG.md](CHANGELOG.md). What's next: [ROADMAP.md](ROADMAP.md).
 
