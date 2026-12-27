@@ -31,6 +31,7 @@ class TrackerStore(context: Context) {
       alarmOn = prefs.getBoolean(KEY_ALARM_ON, true),
       alarmMinutes = prefs.getInt(KEY_ALARM_MINUTES, DEFAULT_ALARM_MINUTES),
       alarmAt = prefs.getLong(KEY_ALARM_AT, 0L).takeIf { it > 0 },
+      sets = setPlan(),
     )
   }
 
@@ -64,6 +65,13 @@ class TrackerStore(context: Context) {
   /** Change when the aligners started (or will). Logged removals are untouched. */
   fun setJourneySince(day: LocalDate) {
     prefs.edit().putLong(KEY_JOURNEY_SINCE, day.toEpochDay()).commit()
+  }
+
+  /** The aligner sets, if set up. */
+  fun setPlan(): SetPlan? = SetPlan.decode(prefs.getString(KEY_SETS, null))
+
+  fun setSetPlan(plan: SetPlan?) {
+    prefs.edit().apply { if (plan == null) remove(KEY_SETS) else putString(KEY_SETS, plan.encode()) }.commit()
   }
 
   /** The day of the earliest removal logged so far, or null if there are none. */
@@ -194,6 +202,7 @@ class TrackerStore(context: Context) {
     private const val KEY_ALARM_MINUTES = "alarm_minutes"
     private const val KEY_ALARM_AT = "alarm_at"
     private const val KEY_JOURNEY_SINCE = "journey_since"
+    private const val KEY_SETS = "sets"
 
     /**
      * The first day that counts: the journey's start, but never before the app began tracking, as

@@ -9,7 +9,7 @@
 #            installed over it (install -r): past the welcome screen, which must offer to keep it,
 #            the removal must still be there. Skipped (and recorded as such) while there's no
 #            earlier release.
-#   fresh:   this APK alone: cold start, begin the journey on the welcome screen, take aligners out and put them in (the timer and its
+#   fresh:   this APK alone: cold start, begin the journey on the welcome screen (with three sets), visit the tabs, take aligners out and put them in (the timer and its
 #            notification), share a report (the PDF and the share sheet), then cold-started again.
 # Every launchable activity is started too.
 #
@@ -129,6 +129,12 @@ onboard() { # on the welcome screen (fresh install, or updated from 1.0): begin 
   ui tap "Begin aligner journey" || { echo "No Begin aligner journey button"; return 1; }
   ui wait "Next" || { echo "No start date dialog"; return 1; }
   ui tap "Next" || { echo "No Next button"; return 1; }
+  # Releases from 1.4 on ask which set is worn (set 1, a week each, two more); earlier ones don't.
+  sleep 1
+  if ui has "Which set are you on?"; then
+    ui tap "Raise sets after this one" && ui tap "Raise sets after this one" || { echo "No sets-after stepper"; return 1; }
+    ui tap "Next" || { echo "No Next button on the sets step"; return 1; }
+  fi
   ui wait "Turn on alarm" || { echo "No put-back alarm step"; return 1; }
   ui tap "Turn on alarm" || { echo "No Turn on alarm button"; return 1; }
   ui wait "Take aligners out" || { echo "No main screen after beginning"; return 1; }
@@ -140,6 +146,15 @@ launch_all() { # every launchable activity of the RC
     sleep 3
     alive || { echo "The app died after starting $act"; return 1; }
   done
+}
+tabs() { # the Sets tab lists the sets from onboarding, Settings has the limit, then back to Time
+  ui tap "Sets" || { echo "No Sets tab"; return 1; }
+  ui wait "All sets" || { echo "The Sets tab doesn't list the sets set up while beginning"; return 1; }
+  ui has "Set 1" || { echo "No Set 1 on the Sets tab"; return 1; }
+  ui tap "Settings" || { echo "No Settings tab"; return 1; }
+  ui wait "Daily limit" || { echo "No daily limit on the Settings tab"; return 1; }
+  ui tap "Time" || { echo "No Time tab"; return 1; }
+  ui wait "Take aligners out" || { echo "No timer back on the Time tab"; return 1; }
 }
 removal() { # take aligners out and put them back in, through the main screen
   ui tap "Take aligners out" || { echo "No Take aligners out button"; return 1; }
@@ -201,11 +216,12 @@ fresh() {
   cold || return 1
   onboard || return 1
   launch_all || return 1
+  tabs || return 1
   removal || return 1
   report || return 1
   cold || return 1
   ui has "removal" || { echo "The removal isn't listed after a cold start"; return 1; }
-  echo "timer, notification, report, cold start"
+  echo "sets and tabs, timer, notification, report, cold start"
 }
 
 echo "Checking $RC_APK on $SERIAL ($EMULATOR)."

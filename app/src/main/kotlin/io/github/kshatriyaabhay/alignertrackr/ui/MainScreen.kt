@@ -99,7 +99,7 @@ import java.time.ZoneId
 import java.util.Date
 
 @Composable
-fun MainScreen(onAbout: () -> Unit, onStats: () -> Unit) {
+fun MainScreen(onStats: () -> Unit) {
   val context = LocalContext.current
   val store = remember { TrackerStore(context) }
   val state by remember { store.changes() }.collectAsStateWithLifecycle(store.read())
@@ -164,6 +164,7 @@ fun MainScreen(onAbout: () -> Unit, onStats: () -> Unit) {
             store.beginTracking(begin.journeySince, DayMath.dayOf(System.currentTimeMillis(), zone), zone, keepRecords = false)
             store.setAlarmOn(begin.alarmOn)
             store.setAlarmMinutes(begin.alarmMinutes)
+            begin.sets?.let(store::setSetPlan)
             if (begin.alarmOn) warnIfAlarmsInexact(context)
             Tracker.sync(context)
           }
@@ -212,32 +213,7 @@ fun MainScreen(onAbout: () -> Unit, onStats: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         HintFor(Hint.SHARE_REPORT, Modifier.padding(bottom = 16.dp))
         StatsButton { hints.used(Hint.SHARE_REPORT); onStats() }
-        Spacer(Modifier.height(24.dp))
-        SectionHeader("Daily limit")
-        var warningDismissed by remember { mutableStateOf(store.limitWarningDismissed()) }
-        LimitSetting(
-          state.limitMinutes,
-          warningDismissed,
-          onDismissWarning = { store.dismissLimitWarning(); warningDismissed = true },
-        ) {
-          store.setLimitMinutes(it)
-          warningDismissed = store.limitWarningDismissed()
-          Tracker.sync(context)
-        }
-        Spacer(Modifier.height(24.dp))
-        SectionHeader("Put-back alarm")
-        AlarmSetting(state.alarmOn, state.alarmMinutes, onToggle = { store.setAlarmOn(it) }, onMinutes = { store.setAlarmMinutes(it) })
-        WidgetPrompt()
-        // When the journey started: near the end, where it can be changed.
-        val journey = state.journeySince
-        val begun = state.begunOn
-        if (state.mode == Mode.TRACKING && journey != null && begun != null) {
-          Spacer(Modifier.height(24.dp))
-          SectionHeader("Your aligners")
-          JourneyRow(journey, today, begun) { store.setJourneySince(it) }
-        }
       }
-      aboutSection(onAbout)
     }
   }
 
@@ -471,7 +447,7 @@ private fun EmptyState() {
 }
 
 @Composable
-private fun SectionHeader(title: String, action: (@Composable () -> Unit)? = null) {
+internal fun SectionHeader(title: String, action: (@Composable () -> Unit)? = null) {
   Row(
     Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -518,7 +494,7 @@ private fun SessionRow(s: Session, now: Long, index: Int, count: Int, onClick: (
 }
 
 @Composable
-private fun LimitSetting(minutes: Int, warningDismissed: Boolean, onDismissWarning: () -> Unit, onChange: (Int) -> Unit) {
+internal fun LimitSetting(minutes: Int, warningDismissed: Boolean, onDismissWarning: () -> Unit, onChange: (Int) -> Unit) {
   Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
    Column {
     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -527,7 +503,7 @@ private fun LimitSetting(minutes: Int, warningDismissed: Boolean, onDismissWarni
         onClick = { onChange(minutes - 15) },
         enabled = minutes > 15,
         shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
-      ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+      ) { Icon(painterResource(R.drawable.ic_remove), contentDescription = "Lower limit by 15 minutes") }
       Spacer(Modifier.width(8.dp))
       FilledTonalIconButton(
         onClick = { onChange(minutes + 15) },
@@ -593,7 +569,7 @@ private fun PutBackAlarmRow(alarmAt: Long?, minutes: Int, now: Long, onChange: (
  * A single removal's alarm can still be set or cancelled from the timer card.
  */
 @Composable
-private fun AlarmSetting(on: Boolean, minutes: Int, onToggle: (Boolean) -> Unit, onMinutes: (Int) -> Unit) {
+internal fun AlarmSetting(on: Boolean, minutes: Int, onToggle: (Boolean) -> Unit, onMinutes: (Int) -> Unit) {
   val context = LocalContext.current
   Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -617,7 +593,7 @@ private fun AlarmSetting(on: Boolean, minutes: Int, onToggle: (Boolean) -> Unit,
           onClick = { onMinutes(minutes - 5) },
           enabled = on && minutes > 5,
           shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
-        ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+        ) { Icon(painterResource(R.drawable.ic_remove), contentDescription = "Alarm 5 minutes sooner") }
         Spacer(Modifier.width(8.dp))
         FilledTonalIconButton(
           onClick = { onMinutes(minutes + 5) },
@@ -647,7 +623,7 @@ fun warnIfAlarmsInexact(context: android.content.Context) {
 
 /** When the aligners started (or will), and which day of the journey it is. Tap to change it. */
 @Composable
-private fun JourneyRow(journey: LocalDate, today: LocalDate, begunOn: LocalDate, onChange: (LocalDate) -> Unit) {
+internal fun JourneyRow(journey: LocalDate, today: LocalDate, begunOn: LocalDate, onChange: (LocalDate) -> Unit) {
   var editing by remember { mutableStateOf(false) }
   val fmt = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
   val days = java.time.temporal.ChronoUnit.DAYS.between(journey, today)
@@ -694,7 +670,7 @@ private fun StatsButton(onClick: () -> Unit) {
 
 /** Offers to pin the widget when the launcher supports it (Pixel Launcher does). */
 @Composable
-private fun WidgetPrompt() {
+internal fun WidgetPrompt() {
   val context = LocalContext.current
   val manager = remember { android.appwidget.AppWidgetManager.getInstance(context) }
   if (!manager.isRequestPinAppWidgetSupported) return

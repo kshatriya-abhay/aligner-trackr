@@ -2,6 +2,8 @@
 
 ## 1.4
 
+- **Sets.** A new tab for your aligner sets: the one you're wearing, which day of it you're on, and when the next starts. Say which set you're on when you begin (or later, from the tab), how long each lasts and how many are left, and they're filled in. Change any set's dates and the later sets move with it: no gaps, no overlaps. Add more sets at any time.
+- **Time, Sets and Settings** in a navigation bar. The daily limit, the put-back alarm, the widget, your start date, feedback and About move to Settings.
 - **Hold to take out, hold to put in.** The main button now needs a long press, so a stray tap can't start or stop the timer. It fills up while you hold it; a short tap buzzes, shakes it and says to hold. The widget and the notification's button still work with a tap.
 - **The timer shows on the lock screen.** It was a silent notification, which Android leaves off the lock screen; it's now a normal one that still makes no sound. If your lock screen hides sensitive content, it shows the times and progress anyway, as "Out" instead of "Aligners out".
 

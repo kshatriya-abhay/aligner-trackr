@@ -22,9 +22,10 @@ An Android app that tracks how long your clear aligners are out of your mouth ea
 - A home screen widget that starts and stops the timer, with a live total and time left (or time over).
 - A Live Update while the aligners are out (Android 16+): a status bar chip counting down to the limit, then up past it, plus a progress bar on the lock screen and at the top of the shade, with an "Aligners in" button.
 - Today's removals, which you can edit or delete, and a way to add a removal you forgot to time.
+- Your aligner sets: the one you're wearing, how far into it you are and when the next starts. Set them up from any set number with a length each, add more in one go, and change any set's dates: the later sets move with it, with no gaps or overlaps.
 - Detailed stats for the last 7, 14 or 30 days, which double as a preview of the wear report.
 - A shareable PDF wear report for your orthodontist: patient name, when the aligners started and when tracking began, the wear time per day for 7, 14 or 30 days, a chart against the daily goal (24 hours minus your limit), and a summary. It never includes individual removals.
-- A welcome screen: begin your aligner journey (today, an earlier day or a future one, and you can change it later), or look around first and begin tracking when you're ready.
+- A welcome screen: begin your aligner journey (today, an earlier day or a future one, and you can change it later) and say which set you're on, or look around first and begin tracking when you're ready.
 - Material 3 Expressive design, using the colors from your wallpaper.
 
 All data stays on the device. The app has no internet permission, no accounts and no analytics. Details: [PRIVACY.md](PRIVACY.md).

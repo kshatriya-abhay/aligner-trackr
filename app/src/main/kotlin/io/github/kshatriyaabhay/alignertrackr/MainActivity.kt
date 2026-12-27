@@ -28,6 +28,11 @@ import io.github.kshatriyaabhay.alignertrackr.ui.WelcomeScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.warnIfAlarmsInexact
 import java.time.ZoneId
 import io.github.kshatriyaabhay.alignertrackr.ui.MainScreen
+import io.github.kshatriyaabhay.alignertrackr.ui.SETS_TAB_SEEN
+import io.github.kshatriyaabhay.alignertrackr.ui.SetsScreen
+import io.github.kshatriyaabhay.alignertrackr.ui.SettingsScreen
+import io.github.kshatriyaabhay.alignertrackr.ui.Tabs
+import androidx.compose.runtime.LaunchedEffect
 import io.github.kshatriyaabhay.alignertrackr.ui.theme.AlignerTrackrTheme
 
 class MainActivity : ComponentActivity() {
@@ -55,6 +60,7 @@ class MainActivity : ComponentActivity() {
               store.beginTracking(begin.journeySince, today, zone, keepRecords = true)
               store.setAlarmOn(begin.alarmOn)
               store.setAlarmMinutes(begin.alarmMinutes)
+              begin.sets?.let(store::setSetPlan)
               Tracker.sync(this)
               askForNotifications()
               if (begin.alarmOn) warnIfAlarmsInexact(this)
@@ -63,15 +69,26 @@ class MainActivity : ComponentActivity() {
           )
           return@AlignerTrackrTheme
         }
-        var screen by rememberSaveable { mutableStateOf("main") }
-        // Keeps each screen's saved state (the main screen's scroll position) while it's hidden.
+        // A tab of the navigation bar, or a screen opened from one (which hides the bar).
+        var tab by rememberSaveable { mutableStateOf("time") }
+        var screen by rememberSaveable { mutableStateOf<String?>(null) }
+        // Keeps each screen's saved state (scroll positions) while it's hidden.
         val saved = rememberSaveableStateHolder()
-        AnimatedContent(screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { shown ->
-          saved.SaveableStateProvider(shown) {
-            when (shown) {
-              "about" -> AboutScreen(onBack = { screen = "main" })
-              "stats" -> StatsScreen(onBack = { screen = "main" })
-              else -> MainScreen(onAbout = { screen = "about" }, onStats = { screen = "stats" })
+        AnimatedContent(screen ?: "tabs", transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { shown ->
+          when (shown) {
+            "about" -> AboutScreen(onBack = { screen = null })
+            "stats" -> StatsScreen(onBack = { screen = null })
+            else -> Tabs(tab, onTab = { tab = it }, setsNew = !store.hintsSeen().contains(SETS_TAB_SEEN) && store.setPlan() == null) { shownTab ->
+              saved.SaveableStateProvider(shownTab) {
+                when (shownTab) {
+                  "sets" -> {
+                    LaunchedEffect(Unit) { store.markHintSeen(SETS_TAB_SEEN) }
+                    SetsScreen()
+                  }
+                  "settings" -> SettingsScreen(onAbout = { screen = "about" })
+                  else -> MainScreen(onStats = { screen = "stats" })
+                }
+              }
             }
           }
         }

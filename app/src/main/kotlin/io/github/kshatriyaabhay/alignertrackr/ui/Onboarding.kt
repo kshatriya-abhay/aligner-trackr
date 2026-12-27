@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.kshatriyaabhay.alignertrackr.R
 import java.time.Instant
+import io.github.kshatriyaabhay.alignertrackr.data.SetPlan
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -130,21 +131,31 @@ fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, alarmMinutes: Int, 
   }
 }
 
-/** What the user chose when beginning: when the aligners start, and the put-back alarm. */
-data class Begin(val journeySince: LocalDate, val alarmOn: Boolean, val alarmMinutes: Int)
+/** What the user chose when beginning: when the aligners start, their sets (if given), and the put-back alarm. */
+data class Begin(val journeySince: LocalDate, val alarmOn: Boolean, val alarmMinutes: Int, val sets: SetPlan? = null)
 
-/** Beginning to track, in two steps: the start date, then the put-back alarm. */
+/** Beginning to track, in three steps: the start date, the sets (skippable), then the put-back alarm. */
 @Composable
 fun BeginFlow(begunOn: LocalDate, clearsRecords: Boolean, alarmMinutes: Int, onDismiss: () -> Unit, onDone: (Begin) -> Unit) {
   var journey by rememberSaveable { mutableStateOf<Long?>(null) } // epoch day, once chosen
+  var setsAsked by rememberSaveable { mutableStateOf(false) }
+  var sets by rememberSaveable { mutableStateOf<String?>(null) } // SetPlan.encode(), if given
   val chosen = journey
-  if (chosen == null) {
-    StartDateDialog(begunOn = begunOn, clearsRecords = clearsRecords, confirmLabel = "Next", onDismiss = onDismiss, onConfirm = { journey = it.toEpochDay() })
-  } else {
-    AlarmSetupDialog(
+  when {
+    chosen == null ->
+      StartDateDialog(begunOn = begunOn, clearsRecords = clearsRecords, confirmLabel = "Next", onDismiss = onDismiss, onConfirm = { journey = it.toEpochDay() })
+    !setsAsked ->
+      SetupSetsDialog(
+        suggestedStart = LocalDate.ofEpochDay(chosen),
+        confirmLabel = "Next",
+        dismissLabel = "Skip",
+        onDismiss = { setsAsked = true },
+        onDone = { sets = it.encode(); setsAsked = true },
+      )
+    else -> AlarmSetupDialog(
       initialMinutes = alarmMinutes,
       onDismiss = onDismiss,
-      onDone = { on, minutes -> onDone(Begin(LocalDate.ofEpochDay(chosen), on, minutes)) },
+      onDone = { on, minutes -> onDone(Begin(LocalDate.ofEpochDay(chosen), on, minutes, SetPlan.decode(sets))) },
     )
   }
 }
@@ -170,7 +181,7 @@ private fun AlarmSetupDialog(initialMinutes: Int, onDismiss: () -> Unit, onDone:
             modifier = Modifier.weight(1f),
           )
           androidx.compose.material3.FilledTonalIconButton(onClick = { minutes = (minutes - 5).coerceAtLeast(5) }, enabled = minutes > 5) {
-            Text("−", style = MaterialTheme.typography.titleLarge)
+            Icon(painterResource(io.github.kshatriyaabhay.alignertrackr.R.drawable.ic_remove), contentDescription = "5 minutes sooner")
           }
           Spacer(Modifier.size(8.dp))
           androidx.compose.material3.FilledTonalIconButton(onClick = { minutes = (minutes + 5).coerceAtMost(180) }, enabled = minutes < 180) {

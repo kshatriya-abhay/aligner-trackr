@@ -29,6 +29,8 @@ data class TrackerState(
   val alarmMinutes: Int = 30,
   /** When the current removal's put-back alarm rings (or rang), if it has one. */
   val alarmAt: Long? = null,
+  /** The aligner sets, if set up. */
+  val sets: SetPlan? = null,
 ) {
   val isRunning: Boolean get() = runningSince != null
   val limitMs: Long get() = limitMinutes * 60_000L

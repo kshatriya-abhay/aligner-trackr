@@ -30,7 +30,8 @@ A new build (a fix after a failed check) is a new APK: it gets a new sha256, and
 4. Tap **Aligners in** on the notification. The timer stops and the removal is listed.
 5. On the home screen widget, tap **Take out**, then **Put in**. The app shows both changes.
 6. Share a 7-day report. The PDF opens in a PDF viewer, with the patient's name and no individual removals.
-7. Force-stop the app (Settings → Apps → Aligner Trackr → Force stop) and open it again: it opens.
-8. `adb logcat -b crash -d` has nothing from `io.github.kshatriyaabhay.alignertrackr`.
+7. Open **Sets**: on a release updated from 1.3 it has a badge until opened, and Set up asks which set you're on. Change a set's end date: every later set moves with it. Open **Settings**: the daily limit, the alarm and About are there.
+8. Force-stop the app (Settings → Apps → Aligner Trackr → Force stop) and open it again: it opens.
+9. `adb logcat -b crash -d` has nothing from `io.github.kshatriyaabhay.alignertrackr`.
 
-All eight pass: answer `pass`. Otherwise `fail` and what went wrong, and fix it before publishing.
+All nine pass: answer `pass`. Otherwise `fail` and what went wrong, and fix it before publishing.
