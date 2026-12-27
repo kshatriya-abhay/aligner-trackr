@@ -34,6 +34,7 @@ class TrackerStore(context: Context) {
       sets = setPlan(),
       setReminderOn = prefs.getBoolean(KEY_SET_REMINDER_ON, false),
       setReminderMinute = prefs.getInt(KEY_SET_REMINDER_MINUTE, 9 * 60),
+      stillOutAt = prefs.getLong(KEY_STILL_OUT, 0L).takeIf { it > 0 },
     )
   }
 
@@ -92,8 +93,21 @@ class TrackerStore(context: Context) {
   fun stop(now: Long) {
     val state = read()
     val since = state.runningSince ?: return
-    val kept = prune(state.sessions + Session(since, maxOf(now, since)), now)
-    prefs.edit().putString(KEY_SESSIONS, encode(kept)).remove(KEY_RUNNING).remove(KEY_ALARM_AT).commit()
+    finish(Session(since, maxOf(now, since)))
+  }
+
+  /** Ends the running removal as [session]: with the time it was really put back, if that was forgotten. */
+  @Synchronized
+  fun finish(session: Session) {
+    val state = read()
+    if (!state.isRunning || session.end == null) return
+    val all = (state.sessions + session).sortedBy { it.start }
+    prefs.edit().putString(KEY_SESSIONS, encode(all)).remove(KEY_RUNNING).remove(KEY_ALARM_AT).remove(KEY_STILL_OUT).commit()
+  }
+
+  /** The user says the aligners are still out: ask again later (see TrackerState.checkAt). */
+  fun confirmStillOut(now: Long) {
+    prefs.edit().putLong(KEY_STILL_OUT, now).commit()
   }
 
   @Synchronized
@@ -132,11 +146,12 @@ class TrackerStore(context: Context) {
     prefs.edit().putString(KEY_PATIENT, name.trim()).apply()
   }
 
-  /** Turn the automatic put-back alarm on or off (for future removals). */
+  /** Remind on each set's first day, at [minuteOfDay] past midnight. */
   fun setSetReminder(on: Boolean, minuteOfDay: Int) {
     prefs.edit().putBoolean(KEY_SET_REMINDER_ON, on).putInt(KEY_SET_REMINDER_MINUTE, minuteOfDay.coerceIn(0, 24 * 60 - 1)).commit()
   }
 
+  /** Turn the automatic put-back alarm on or off (for future removals). */
   fun setAlarmOn(on: Boolean) {
     prefs.edit().putBoolean(KEY_ALARM_ON, on).commit()
   }
@@ -185,15 +200,9 @@ class TrackerStore(context: Context) {
     awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
   }
 
-  private fun prune(list: List<Session>, now: Long): List<Session> {
-    val cutoff = now - KEEP_DAYS * 24 * 3_600_000L
-    return list.filter { (it.end ?: now) > cutoff }.sortedBy { it.start }
-  }
-
   companion object {
     const val DEFAULT_LIMIT_MINUTES = 120
     const val DEFAULT_ALARM_MINUTES = 30
-    private const val KEEP_DAYS = 60
     private const val KEY_SESSIONS = "sessions"
     private const val KEY_RUNNING = "running_since"
     private const val KEY_LIMIT = "limit_minutes"
@@ -211,6 +220,7 @@ class TrackerStore(context: Context) {
     private const val KEY_ALARM_AT = "alarm_at"
     private const val KEY_JOURNEY_SINCE = "journey_since"
     private const val KEY_SETS = "sets"
+    private const val KEY_STILL_OUT = "still_out_at"
 
     /**
      * The first day that counts: the journey's start, but never before the app began tracking, as

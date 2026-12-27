@@ -23,7 +23,10 @@ import io.github.kshatriyaabhay.alignertrackr.data.DayMath
 import io.github.kshatriyaabhay.alignertrackr.data.Mode
 import io.github.kshatriyaabhay.alignertrackr.data.TrackerStore
 import io.github.kshatriyaabhay.alignertrackr.ui.AboutScreen
+import io.github.kshatriyaabhay.alignertrackr.ui.Begin
+import io.github.kshatriyaabhay.alignertrackr.ui.BeginScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.HistoryScreen
+import io.github.kshatriyaabhay.alignertrackr.ui.StillOutCheck
 import io.github.kshatriyaabhay.alignertrackr.ui.StatsScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.WelcomeScreen
 import io.github.kshatriyaabhay.alignertrackr.ui.warnIfAlarmsInexact
@@ -50,22 +53,23 @@ class MainActivity : ComponentActivity() {
     setContent {
       AlignerTrackrTheme {
         val state by remember { store.changes() }.collectAsStateWithLifecycle(store.read())
+        val zone = ZoneId.systemDefault()
+        val today = DayMath.dayOf(System.currentTimeMillis(), zone)
+        fun begin(begin: Begin, keepRecords: Boolean) {
+          store.beginTracking(begin.journeySince, today, zone, keepRecords)
+          store.setAlarmOn(begin.alarmOn)
+          store.setAlarmMinutes(begin.alarmMinutes)
+          begin.sets?.let(store::setSetPlan)
+          Tracker.sync(this)
+          askForNotifications()
+          if (begin.alarmOn) warnIfAlarmsInexact(this)
+        }
         if (state.mode == Mode.WELCOME) {
-          val zone = ZoneId.systemDefault()
-          val today = DayMath.dayOf(System.currentTimeMillis(), zone)
           WelcomeScreen(
             today = today,
             loggedSince = remember { store.firstLoggedDay(zone) },
             alarmMinutes = state.alarmMinutes,
-            onBegin = { begin ->
-              store.beginTracking(begin.journeySince, today, zone, keepRecords = true)
-              store.setAlarmOn(begin.alarmOn)
-              store.setAlarmMinutes(begin.alarmMinutes)
-              begin.sets?.let(store::setSetPlan)
-              Tracker.sync(this)
-              askForNotifications()
-              if (begin.alarmOn) warnIfAlarmsInexact(this)
-            },
+            onBegin = { begin(it, keepRecords = true) },
             onExplore = { store.explore(); askForNotifications() },
           )
           return@AlignerTrackrTheme
@@ -79,6 +83,13 @@ class MainActivity : ComponentActivity() {
           when (shown) {
             "about" -> AboutScreen(onBack = { screen = null })
             "stats" -> StatsScreen(onBack = { screen = null })
+            "begin" -> BeginScreen(
+              begunOn = today,
+              clearsRecords = true,
+              alarmMinutes = state.alarmMinutes,
+              onClose = { screen = null },
+              onDone = { begin(it, keepRecords = false); screen = null },
+            )
             "history" -> HistoryScreen(onBack = { screen = null })
             else -> Tabs(tab, onTab = { tab = it }, setsNew = !store.hintsSeen().contains(SETS_TAB_SEEN) && store.setPlan() == null) { shownTab ->
               saved.SaveableStateProvider(shownTab) {
@@ -88,12 +99,13 @@ class MainActivity : ComponentActivity() {
                     SetsScreen()
                   }
                   "settings" -> SettingsScreen(onAbout = { screen = "about" })
-                  else -> MainScreen(onStats = { screen = "stats" }, onHistory = { screen = "history" })
+                  else -> MainScreen(onStats = { screen = "stats" }, onHistory = { screen = "history" }, onBegin = { screen = "begin" })
                 }
               }
             }
           }
         }
+        if (screen != "begin") StillOutCheck(state)
       }
     }
   }

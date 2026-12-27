@@ -26,8 +26,9 @@ An Android app that tracks how long your clear aligners are out of your mouth ea
 - Your aligner sets: the one you're wearing, how far into it you are and when the next starts. Set them up from any set number with a length each, add more in one go, and change any set's dates: the later sets move with it, with no gaps or overlaps.
 - Stats for the last 7, 14 or 30 days, which double as a preview of the wear report.
 - A reminder on the day each new set starts, at a time you pick.
-- A log of every removal, day by day, to fix one from yesterday or earlier.
-- A shareable PDF wear report for your orthodontist: patient name, when the aligners started and when tracking began, the wear time per day for 7, 14 or 30 days, a chart against the daily goal (24 hours minus your limit), and a summary. It never includes individual removals.
+- A log of every removal, day by day, to fix or add one on any day. Removals can't overlap.
+- A check for a forgotten timer: when a removal runs unusually long, the app asks if your aligners are still out.
+- A shareable PDF wear report for your orthodontist: patient name, when the aligners started and when tracking began, the wear time per day for 7, 14 or 30 days, a chart against the daily goal (24 hours minus your limit), and a summary. With sets set up, it has a page per set instead, each with that set's average, after a summary that compares the sets. It never includes individual removals.
 - A welcome screen: begin your aligner journey (today, an earlier day or a future one, and you can change it later) and say which set you're on, or look around first and begin tracking when you're ready.
 - Material 3 Expressive design, using the colors from your wallpaper.
 

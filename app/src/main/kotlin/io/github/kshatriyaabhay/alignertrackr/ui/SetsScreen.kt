@@ -46,6 +46,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.toShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -136,7 +143,7 @@ fun SetsScreen() {
   }
 
   if (settingUp) {
-    SetupSetsDialog(suggestedStart = today, confirmLabel = "Save", dismissLabel = "Cancel", onDismiss = { settingUp = false }) {
+    SetupSetsDialog(suggestedStart = today, onDismiss = { settingUp = false }) {
       store.setSetPlan(it)
       Tracker.sync(context) // the widget shows the next set
       settingUp = false
@@ -277,43 +284,69 @@ private fun SetRow(s: AlignerSet, index: Int, count: Int, past: Boolean, current
   }
 }
 
-/**
- * Setting the sets up (while beginning, or later from the Sets page): which set is worn now, when
- * it started, how long each lasts, and how many more there are. The start defaults to
- * [suggestedStart] for set 1 (the journey's start) and to today for a later set.
- */
+/** The sets, asked for in a dialog (from the Sets tab; onboarding has them on a page of its own). */
 @Composable
-fun SetupSetsDialog(
-  suggestedStart: LocalDate,
-  confirmLabel: String,
-  dismissLabel: String,
-  onDismiss: () -> Unit,
-  onDone: (SetPlan) -> Unit,
-) {
-  val today = remember { LocalDate.now() }
-  var number by rememberSaveable { mutableStateOf(1) }
-  var each by rememberSaveable { mutableStateOf(7) }
-  var more by rememberSaveable { mutableStateOf(0) }
-  var picked by rememberSaveable { mutableStateOf<Long?>(null) }
-  var picking by remember { mutableStateOf(false) }
-  val start = picked?.let(LocalDate::ofEpochDay) ?: if (number == 1) suggestedStart else today
+private fun SetupSetsDialog(suggestedStart: LocalDate, onDismiss: () -> Unit, onDone: (SetPlan) -> Unit) {
+  var plan by remember { mutableStateOf<SetPlan?>(null) }
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text("Which set are you on?") },
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stepper("Set", "$number", number, 1..99, "set number") { number = it }
-        DateRow("Started", start) { picking = true }
-        Stepper("Each lasts", days(each), each, 1..60, "days per set") { each = it }
-        Stepper("Sets after it", "$more", more, 0..99, "sets after this one") { more = it }
-      }
-    },
-    confirmButton = { TextButton(onClick = { onDone(SetPlan.of(number, start, each, more)) }) { Text(confirmLabel) } },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(dismissLabel) } },
+    text = { Column(Modifier.verticalScroll(rememberScrollState())) { SetsForm(suggestedStart) { plan = it } } },
+    confirmButton = { TextButton(onClick = { plan?.let(onDone) }, enabled = plan != null) { Text("Save") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
   )
-  if (picking) {
-    DatePick(start, title = "Set $number started", onDismiss = { picking = false }) { picked = it.toEpochDay(); picking = false }
+}
+
+/**
+ * The set being worn, out of how many, when it started and how long each lasts. [suggestedStart] is
+ * the first set's likely start; a later one more likely started recently. [onChange] gets the plan,
+ * or null while the numbers don't make one.
+ */
+@Composable
+internal fun SetsForm(suggestedStart: LocalDate, onChange: (SetPlan?) -> Unit) {
+  val today = remember { LocalDate.now() }
+  var current by rememberSaveable { mutableStateOf("1") }
+  var total by rememberSaveable { mutableStateOf("") }
+  var each by rememberSaveable { mutableStateOf(10) }
+  var picked by rememberSaveable { mutableStateOf<Long?>(null) }
+  var picking by remember { mutableStateOf(false) }
+  val number = current.toIntOrNull()?.takeIf { it >= 1 }
+  val of = total.toIntOrNull()
+  val start = picked?.let(LocalDate::ofEpochDay) ?: if (number == 1) suggestedStart else today
+  val plan = if (number != null && of != null && of >= number) SetPlan.of(number, start, each, of - number) else null
+  LaunchedEffect(plan) { onChange(plan) }
+  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      NumberField("Current set", current, Modifier.weight(1f)) { current = it }
+      NumberField(
+        "Total sets",
+        total,
+        Modifier.weight(1f),
+        error = if (number != null && of != null && of < number) "At least $number" else null,
+      ) { total = it }
+    }
+    DateRow(if (number == null) "Started" else "Set $number started", start) { picking = true }
+    Stepper("Each lasts", days(each), each, 1..60, "days per set") { each = it }
   }
+  if (picking) {
+    DatePick(start, title = "Current set started", onDismiss = { picking = false }) { picked = it.toEpochDay(); picking = false }
+  }
+}
+
+/** Up to two digits: nobody has 100 sets. */
+@Composable
+private fun NumberField(label: String, value: String, modifier: Modifier, error: String? = null, onChange: (String) -> Unit) {
+  OutlinedTextField(
+    value = value,
+    onValueChange = { onChange(it.filter(Char::isDigit).take(2)) },
+    label = { Text(label) },
+    singleLine = true,
+    isError = error != null,
+    supportingText = error?.let { { Text(it) } },
+    textStyle = MaterialTheme.typography.headlineSmall,
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+    modifier = modifier,
+  )
 }
 
 /** One set's dates (and, for the first, its number). Later sets move with it; only the last can go. */

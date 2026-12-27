@@ -39,6 +39,8 @@ object Tracker {
   const val ACTION_SNOOZE = "io.github.kshatriyaabhay.alignertrackr.SNOOZE"
   const val ACTION_ALARM_DISMISSED = "io.github.kshatriyaabhay.alignertrackr.ALARM_DISMISSED"
   const val ACTION_SET_CHANGE = "io.github.kshatriyaabhay.alignertrackr.SET_CHANGE"
+  const val ACTION_CHECK = "io.github.kshatriyaabhay.alignertrackr.CHECK"
+  const val ACTION_STILL_OUT = "io.github.kshatriyaabhay.alignertrackr.STILL_OUT"
   const val SNOOZE_MINUTES = 10
 
   private const val CHANNEL_RUNNING = "timer"
@@ -49,6 +51,8 @@ object Tracker {
   private const val CHANNEL_ALARM = "put_back_alarm"
   private const val CHANNEL_SETS = "set_change"
   private const val NOTIF_SET = 4
+  private const val CHANNEL_CHECK = "still_out"
+  private const val NOTIF_CHECK = 5
 
   fun today(context: Context, now: Long = System.currentTimeMillis()): Today {
     val state = TrackerStore(context).read()
@@ -111,6 +115,11 @@ object Tracker {
         )
         enableVibration(true)
         vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+      }
+    )
+    nm.createNotificationChannel(
+      NotificationChannel(CHANNEL_CHECK, "Long removals", NotificationManager.IMPORTANCE_HIGH).apply {
+        description = "Asks if your aligners are still out when the timer has run unusually long"
       }
     )
     nm.createNotificationChannel(
@@ -301,6 +310,12 @@ object Tracker {
     val next = if (today.state.setReminderOn) today.state.sets?.nextChange(today.state.setReminderMinute, today.now, ZoneId.systemDefault()) else null
     if (next != null) setAlarm(am, next.second, setChange) else am.cancel(setChange)
 
+    // Running unusually long: ask if it was forgotten.
+    val check = broadcast(context, ACTION_CHECK, 25)
+    val checkAt = today.state.checkAt
+    if (checkAt != null && checkAt > today.now) setAlarm(am, checkAt, check) else am.cancel(check)
+    if (checkAt == null || checkAt > today.now) NotificationManagerCompat.from(context).cancel(NOTIF_CHECK)
+
     // While running, refresh once a minute so the Live Update's progress bar keeps moving.
     // Doze throttles this when the screen is off, which is fine: nobody is looking then.
     val tickIntent = broadcast(context, ACTION_TICK, 22)
@@ -340,6 +355,39 @@ object Tracker {
 
   private fun clock(context: Context, millis: Long): String =
     android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(millis))
+
+  /** "Still out": stop asking for now. */
+  fun stillOut(context: Context) {
+    TrackerStore(context).confirmStillOut(System.currentTimeMillis())
+    sync(context)
+  }
+
+  /** The timer has run unusually long: ask. Opening the app from it asks there too (StillOutCheck). */
+  internal fun onCheck(context: Context) {
+    val state = TrackerStore(context).read()
+    val now = System.currentTimeMillis()
+    val since = state.runningSince ?: return
+    if ((state.checkAt ?: return) > now + 1_000) return
+    val nm = NotificationManagerCompat.from(context)
+    if (!nm.areNotificationsEnabled()) return
+    ensureChannels(context)
+    try {
+      nm.notify(
+        NOTIF_CHECK,
+        NotificationCompat.Builder(context, CHANNEL_CHECK)
+          .setSmallIcon(R.drawable.ic_tooth)
+          .setContentTitle("Are your aligners still out?")
+          .setContentText("The timer has run for ${formatDuration(now - since)}.")
+          .setCategory(NotificationCompat.CATEGORY_REMINDER)
+          .setAutoCancel(true)
+          .setContentIntent(openApp(context))
+          .addAction(0, "Still out", broadcast(context, ACTION_STILL_OUT, 26))
+          .addAction(0, "I put them back", openApp(context))
+          .build(),
+      )
+    } catch (_: SecurityException) {
+    }
+  }
 
   /** The set change reminder: today a new set starts. Ignored if the plan moved since it was set. */
   internal fun onSetChange(context: Context) {
@@ -390,6 +438,11 @@ class TrackerReceiver : BroadcastReceiver() {
         Tracker.sync(context)
       }
       Tracker.ACTION_SNOOZE -> Tracker.snooze(context)
+      Tracker.ACTION_CHECK -> {
+        Tracker.onCheck(context)
+        Tracker.sync(context)
+      }
+      Tracker.ACTION_STILL_OUT -> Tracker.stillOut(context)
       Tracker.ACTION_SET_CHANGE -> {
         Tracker.onSetChange(context)
         Tracker.sync(context) // sets the next one

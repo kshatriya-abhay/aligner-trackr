@@ -151,16 +151,24 @@ fun StatsScreen(onBack: () -> Unit) {
   }
 
   if (sharing) {
+    // With sets, the report is by set, a page each; without, by period.
+    val plan = state.sets
+    val current = plan?.sets?.getOrNull(plan.indexOn(today))
     ShareDialog(
       initialName = remember { store.patientName() },
-      initialDays = days,
+      ranges = if (plan == null) PERIODS.map { "$it days" } else listOfNotNull("All sets", current?.let { "Set ${it.number}" }),
+      initialRange = if (plan == null) PERIODS.indexOf(days) else 0,
       onDismiss = { sharing = false },
-      onShare = { name, n ->
+      onShare = { name, range ->
         store.setPatientName(name)
         store.markHintSeen(Hint.SHARE_REPORT.name)
         sharing = false
-        val report = Report.summarize(name, state.allSessions(), state.limitMs, System.currentTimeMillis(), zone, n, state.trackingSince, state.journeySince)
-        ReportPdf.share(context, report)
+        val at = System.currentTimeMillis()
+        if (plan == null) {
+          ReportPdf.share(context, Report.summarize(name, state.allSessions(), state.limitMs, at, zone, PERIODS[range], state.trackingSince, state.journeySince))
+        } else {
+          ReportPdf.share(context, Report.bySet(name, state.allSessions(), state.limitMs, at, zone, plan, state.trackingSince, state.journeySince, onlyCurrent = range == 1))
+        }
       },
     )
   }

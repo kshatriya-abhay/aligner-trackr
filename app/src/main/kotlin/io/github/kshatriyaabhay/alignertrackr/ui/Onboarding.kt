@@ -2,6 +2,24 @@
 
 package io.github.kshatriyaabhay.alignertrackr.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import io.github.kshatriyaabhay.alignertrackr.data.formatDuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +83,11 @@ import java.time.format.FormatStyle
  */
 @Composable
 fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, alarmMinutes: Int, onBegin: (Begin) -> Unit, onExplore: () -> Unit) {
-  var asking by rememberSaveable { mutableStateOf(false) }
+  var beginning by rememberSaveable { mutableStateOf(false) }
+  if (beginning) {
+    BeginScreen(begunOn = loggedSince ?: today, clearsRecords = false, alarmMinutes = alarmMinutes, onClose = { beginning = false }, onDone = onBegin)
+    return
+  }
   val c = MaterialTheme.colorScheme
   Surface(Modifier.fillMaxSize(), color = c.surface) {
     Column(
@@ -104,7 +126,7 @@ fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, alarmMinutes: Int, 
       Spacer(Modifier.weight(1f))
       Spacer(Modifier.height(24.dp))
       Button(
-        onClick = { asking = true },
+        onClick = { beginning = true },
         modifier = Modifier.fillMaxWidth().height(64.dp),
         shapes = ButtonDefaults.shapes(),
       ) { Text("Begin aligner journey", style = MaterialTheme.typography.titleMedium) }
@@ -123,82 +145,108 @@ fun WelcomeScreen(today: LocalDate, loggedSince: LocalDate?, alarmMinutes: Int, 
       )
     }
   }
-  if (asking) {
-    BeginFlow(begunOn = loggedSince ?: today, clearsRecords = false, alarmMinutes = alarmMinutes, onDismiss = { asking = false }) {
-      asking = false
-      onBegin(it)
-    }
-  }
 }
 
 /** What the user chose when beginning: when the aligners start, their sets (if given), and the put-back alarm. */
 data class Begin(val journeySince: LocalDate, val alarmOn: Boolean, val alarmMinutes: Int, val sets: SetPlan? = null)
 
-/** Beginning to track, in three steps: the start date, the sets (skippable), then the put-back alarm. */
+/**
+ * Beginning to track, full screen, in three steps: the start date, the sets (skippable), then the
+ * put-back alarm. Back goes a step back, and from the first one to [onClose].
+ */
 @Composable
-fun BeginFlow(begunOn: LocalDate, clearsRecords: Boolean, alarmMinutes: Int, onDismiss: () -> Unit, onDone: (Begin) -> Unit) {
-  var journey by rememberSaveable { mutableStateOf<Long?>(null) } // epoch day, once chosen
-  var setsAsked by rememberSaveable { mutableStateOf(false) }
-  var sets by rememberSaveable { mutableStateOf<String?>(null) } // SetPlan.encode(), if given
-  val chosen = journey
-  when {
-    chosen == null ->
-      StartDateDialog(begunOn = begunOn, clearsRecords = clearsRecords, confirmLabel = "Next", onDismiss = onDismiss, onConfirm = { journey = it.toEpochDay() })
-    !setsAsked ->
-      SetupSetsDialog(
-        suggestedStart = LocalDate.ofEpochDay(chosen),
-        confirmLabel = "Next",
-        dismissLabel = "Skip",
-        onDismiss = { setsAsked = true },
-        onDone = { sets = it.encode(); setsAsked = true },
-      )
-    else -> AlarmSetupDialog(
-      initialMinutes = alarmMinutes,
-      onDismiss = onDismiss,
-      onDone = { on, minutes -> onDone(Begin(LocalDate.ofEpochDay(chosen), on, minutes, SetPlan.decode(sets))) },
-    )
+fun BeginScreen(begunOn: LocalDate, clearsRecords: Boolean, alarmMinutes: Int, onClose: () -> Unit, onDone: (Begin) -> Unit) {
+  var step by rememberSaveable { mutableIntStateOf(0) }
+  var journey by rememberSaveable { mutableStateOf<Long?>(begunOn.toEpochDay()) } // epoch day, null while none is picked
+  var sets by rememberSaveable { mutableStateOf<String?>(null) } // SetPlan.encode(), while the form is complete
+  var minutes by rememberSaveable { mutableIntStateOf(alarmMinutes) }
+  val back: () -> Unit = { if (step == 0) onClose() else step -= 1 }
+  BackHandler(onBack = back)
+  fun finish(alarm: Boolean) = onDone(Begin(LocalDate.ofEpochDay(journey!!), alarm, minutes, SetPlan.decode(sets)))
+
+  Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) { // the keyboard's height too
+      Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 24.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+        Spacer(Modifier.size(12.dp))
+        val progress by animateFloatAsState((step + 1) / 3f, MaterialTheme.motionScheme.defaultSpatialSpec())
+        LinearProgressIndicator(progress = { progress }, modifier = Modifier.weight(1f))
+      }
+      val kept = rememberSaveableStateHolder() // what was entered, when going back a step
+      AnimatedContent(step, Modifier.weight(1f), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "step") { shown ->
+        kept.SaveableStateProvider(shown) {
+          Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp)) {
+            when (shown) {
+              0 -> {
+                StepTitle("When do your aligners start?")
+                StartDateChoice(begunOn, clearsRecords, initial = null) { journey = it?.toEpochDay() }
+              }
+              1 -> {
+                StepTitle("Which set are you on?")
+                SetsForm(suggestedStart = LocalDate.ofEpochDay(journey ?: begunOn.toEpochDay())) { sets = it?.encode() }
+              }
+              else -> {
+                StepTitle("Remind you to put them back in?")
+                Text(
+                  "Rings this long after you take them out. A meal takes about 30 min, brushing about 15.",
+                  style = MaterialTheme.typography.bodyLarge,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(24.dp))
+                AlarmMinutes(minutes) { minutes = it }
+                Spacer(Modifier.height(16.dp))
+                Text("Next, allow notifications so it can ring.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+            }
+          }
+        }
+      }
+      Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (step) {
+          0 -> StepButton("Next", enabled = journey != null) { step = 1 }
+          1 -> StepButton("Next", enabled = sets != null) { step = 2 }
+          else -> StepButton("Turn on alarm") { finish(true) }
+        }
+        // Kept on the first step too, empty, so the main button doesn't jump between steps.
+        Box(Modifier.fillMaxWidth().height(48.dp)) {
+          if (step > 0) {
+            TextButton(onClick = { if (step == 1) { sets = null; step = 2 } else finish(false) }, modifier = Modifier.fillMaxSize()) {
+              Text(if (step == 1) "Skip" else "Not now", style = MaterialTheme.typography.titleMedium)
+            }
+          }
+        }
+      }
+    }
   }
 }
 
-/**
- * The put-back alarm, offered while beginning: on by default, 30 minutes (about a meal), adjustable.
- * Turning it on is followed by Android's notification prompt, since the alarm rings as one.
- */
 @Composable
-private fun AlarmSetupDialog(initialMinutes: Int, onDismiss: () -> Unit, onDone: (on: Boolean, minutes: Int) -> Unit) {
-  var minutes by rememberSaveable { mutableStateOf(initialMinutes) }
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text("Remind you to put them back in?") },
-    text = {
-      Column {
-        Text("Rings this long after you take them out. A meal takes about 30 min, brushing about 15.")
-        Spacer(Modifier.height(16.dp))
-        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-          Text(
-            io.github.kshatriyaabhay.alignertrackr.data.formatDuration(minutes * 60_000L),
-            style = MaterialTheme.typography.headlineMediumEmphasized,
-            modifier = Modifier.weight(1f),
-          )
-          androidx.compose.material3.FilledTonalIconButton(onClick = { minutes = (minutes - 5).coerceAtLeast(5) }, enabled = minutes > 5) {
-            Icon(painterResource(io.github.kshatriyaabhay.alignertrackr.R.drawable.ic_remove), contentDescription = "5 minutes sooner")
-          }
-          Spacer(Modifier.size(8.dp))
-          androidx.compose.material3.FilledTonalIconButton(onClick = { minutes = (minutes + 5).coerceAtMost(180) }, enabled = minutes < 180) {
-            Icon(androidx.compose.material.icons.Icons.Filled.Add, contentDescription = "5 minutes later")
-          }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-          "Next, allow notifications so it can ring.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun StepTitle(text: String) {
+  Text(text, style = MaterialTheme.typography.headlineLargeEmphasized)
+  Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun StepButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+  Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(64.dp), shapes = ButtonDefaults.shapes()) {
+    Text(label, style = MaterialTheme.typography.titleMedium)
+  }
+}
+
+@Composable
+private fun AlarmMinutes(minutes: Int, onChange: (Int) -> Unit) {
+  Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
+    Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+      Text(formatDuration(minutes * 60_000L), style = MaterialTheme.typography.displaySmallEmphasized, modifier = Modifier.weight(1f))
+      FilledTonalIconButton(onClick = { onChange((minutes - 5).coerceAtLeast(5)) }, enabled = minutes > 5, shapes = IconButtonDefaults.shapes()) {
+        Icon(painterResource(R.drawable.ic_remove), contentDescription = "5 minutes sooner")
       }
-    },
-    confirmButton = { TextButton(onClick = { onDone(true, minutes) }) { Text("Turn on alarm") } },
-    dismissButton = { TextButton(onClick = { onDone(false, minutes) }) { Text("Not now") } },
-  )
+      Spacer(Modifier.size(8.dp))
+      FilledTonalIconButton(onClick = { onChange((minutes + 5).coerceAtMost(180)) }, enabled = minutes < 180, shapes = IconButtonDefaults.shapes()) {
+        Icon(Icons.Filled.Add, contentDescription = "5 minutes later")
+      }
+    }
+  }
 }
 
 /** At the top of the main screen while the journey's start is still ahead. */
@@ -224,8 +272,7 @@ fun UpcomingBanner(start: LocalDate, today: LocalDate) {
 
 /** At the top of the main screen while exploring: nothing counts until tracking begins. */
 @Composable
-fun ExploreBanner(today: LocalDate, alarmMinutes: Int, onBegin: (Begin) -> Unit) {
-  var asking by rememberSaveable { mutableStateOf(false) }
+fun ExploreBanner(onBegin: () -> Unit) {
   val c = MaterialTheme.colorScheme
   Surface(shape = MaterialTheme.shapes.extraLarge, color = c.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
     Column(Modifier.padding(20.dp)) {
@@ -237,78 +284,66 @@ fun ExploreBanner(today: LocalDate, alarmMinutes: Int, onBegin: (Begin) -> Unit)
       )
       Spacer(Modifier.height(16.dp))
       FilledTonalButton(
-        onClick = { asking = true },
+        onClick = onBegin,
         modifier = Modifier.fillMaxWidth().height(56.dp),
         shapes = ButtonDefaults.shapes(),
         colors = ButtonDefaults.filledTonalButtonColors(containerColor = c.tertiary, contentColor = c.onTertiary),
       ) { Text("Begin tracking", style = MaterialTheme.typography.titleMedium) }
     }
   }
-  if (asking) {
-    BeginFlow(begunOn = today, clearsRecords = true, alarmMinutes = alarmMinutes, onDismiss = { asking = false }) {
-      asking = false
-      onBegin(it)
-    }
-  }
+}
+
+/** Changes when the aligners started (or will). [initial] is the date so far. */
+@Composable
+fun StartDateDialog(begunOn: LocalDate, initial: LocalDate, title: String, confirmLabel: String, onDismiss: () -> Unit, onConfirm: (LocalDate) -> Unit) {
+  var chosen by remember { mutableStateOf<LocalDate?>(initial) }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = { StartDateChoice(begunOn, clearsRecords = false, initial = initial) { chosen = it } },
+    confirmButton = { TextButton(onClick = { chosen?.let(onConfirm) }, enabled = chosen != null) { Text(confirmLabel) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+  )
 }
 
 /**
  * When the aligners started, or will: today (or, for kept records, when logging began), or any
  * other day, past or future. [begunOn] is the first day the app tracked (or will); days before it
  * weren't recorded. With [clearsRecords] it also warns that what was logged while exploring goes.
- * [initial] preselects a date (when changing it).
+ * [initial] preselects a date (when changing it). [onChosen] gets null while no day is picked.
  */
 @Composable
-fun StartDateDialog(
-  begunOn: LocalDate,
-  clearsRecords: Boolean,
-  onDismiss: () -> Unit,
-  onConfirm: (LocalDate) -> Unit,
-  initial: LocalDate? = null,
-  title: String = if (clearsRecords) "Begin tracking?" else "When do you start?",
-  confirmLabel: String = "Begin tracking",
-) {
+private fun StartDateChoice(begunOn: LocalDate, clearsRecords: Boolean, initial: LocalDate?, onChosen: (LocalDate?) -> Unit) {
   val today = remember { LocalDate.now() }
   var other by rememberSaveable { mutableStateOf(initial != null && initial != begunOn) }
   var picked by rememberSaveable { mutableStateOf(initial?.toEpochDay()) }
   var picking by remember { mutableStateOf(false) }
   val fmt = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
   val chosen = if (other) picked?.let(LocalDate::ofEpochDay) else begunOn
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(title) },
-    text = {
-      Column {
-        Text("When do your aligners start?")
-        if (clearsRecords) {
-          Spacer(Modifier.height(8.dp))
-          Text("What you logged while exploring will be cleared.", color = MaterialTheme.colorScheme.error)
-        }
-        Spacer(Modifier.height(12.dp))
-        Column(Modifier.selectableGroup()) {
-          Choice(if (begunOn == today) "Today" else "When I started logging (${begunOn.format(fmt)})", selected = !other) { other = false }
-          Choice(
-            if (other && picked != null) "On ${LocalDate.ofEpochDay(picked!!).format(fmt)}" else "Pick a date",
-            selected = other,
-          ) { other = true; picking = true }
-        }
-        val note = when {
-          chosen == null || chosen == begunOn -> null
-          chosen.isAfter(today) -> "Nothing counts until then."
-          chosen.isBefore(begunOn) -> "Days before ${begunOn.format(fmt)} weren't tracked."
-          else -> null
-        }
-        if (note != null) {
-          Spacer(Modifier.height(8.dp))
-          Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-      }
-    },
-    confirmButton = {
-      TextButton(onClick = { chosen?.let(onConfirm) }, enabled = chosen != null) { Text(confirmLabel) }
-    },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-  )
+  LaunchedEffect(chosen) { onChosen(chosen) }
+  Column {
+    if (clearsRecords) {
+      Text("What you logged while exploring will be cleared.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+      Spacer(Modifier.height(16.dp))
+    }
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Choice(if (begunOn == today) "Today" else "When I started logging (${begunOn.format(fmt)})", selected = !other) { other = false }
+      Choice(
+        if (other && picked != null) "On ${LocalDate.ofEpochDay(picked!!).format(fmt)}" else "Pick a date",
+        selected = other,
+      ) { other = true; picking = true }
+    }
+    val note = when {
+      chosen == null || chosen == begunOn -> null
+      chosen.isAfter(today) -> "Nothing counts until then."
+      chosen.isBefore(begunOn) -> "Days before ${begunOn.format(fmt)} weren't tracked."
+      else -> null
+    }
+    if (note != null) {
+      Spacer(Modifier.height(12.dp))
+      Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+  }
   if (picking) {
     fun millis(d: LocalDate) = d.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     val latest = today.plusYears(1)
@@ -335,12 +370,16 @@ fun StartDateDialog(
 
 @Composable
 private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
-  androidx.compose.foundation.layout.Row(
-    Modifier.fillMaxWidth().height(48.dp).selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
+  val c = MaterialTheme.colorScheme
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(MaterialTheme.shapes.large)
+      .background(if (selected) c.secondaryContainer else c.surfaceContainer)
+      .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+      .padding(horizontal = 16.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     RadioButton(selected = selected, onClick = null)
-    Text(label, style = MaterialTheme.typography.bodyLarge)
+    Text(label, style = MaterialTheme.typography.bodyLarge, color = if (selected) c.onSecondaryContainer else c.onSurface)
   }
 }

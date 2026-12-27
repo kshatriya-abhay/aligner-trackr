@@ -98,7 +98,7 @@ import java.time.ZoneId
 import java.util.Date
 
 @Composable
-fun MainScreen(onStats: () -> Unit, onHistory: () -> Unit) {
+fun MainScreen(onStats: () -> Unit, onHistory: () -> Unit, onBegin: () -> Unit) {
   val context = LocalContext.current
   val store = remember { TrackerStore(context) }
   val state by remember { store.changes() }.collectAsStateWithLifecycle(store.read())
@@ -159,14 +159,7 @@ fun MainScreen(onStats: () -> Unit, onHistory: () -> Unit) {
     ) {
       if (state.mode == Mode.EXPLORE) {
         item {
-          ExploreBanner(today, state.alarmMinutes) { begin ->
-            store.beginTracking(begin.journeySince, DayMath.dayOf(System.currentTimeMillis(), zone), zone, keepRecords = false)
-            store.setAlarmOn(begin.alarmOn)
-            store.setAlarmMinutes(begin.alarmMinutes)
-            begin.sets?.let(store::setSetPlan)
-            if (begin.alarmOn) warnIfAlarmsInexact(context)
-            Tracker.sync(context)
-          }
+          ExploreBanner(onBegin)
           Spacer(Modifier.height(12.dp))
         }
       }
@@ -226,6 +219,7 @@ fun MainScreen(onStats: () -> Unit, onHistory: () -> Unit) {
       onDismiss = { editing = null },
       onSave = { new -> store.replace(s, new); Tracker.sync(context); editing = null },
       onDelete = { store.replace(s, null); Tracker.sync(context); editing = null },
+      others = all - s,
     )
   }
   if (adding) {
@@ -236,6 +230,7 @@ fun MainScreen(onStats: () -> Unit, onHistory: () -> Unit) {
       // Left without an end, it's a removal still going on: the timer starts from its start.
       onSave = { new -> if (new.end == null) store.start(new.start) else store.add(new); Tracker.sync(context); adding = false },
       onDelete = null,
+      others = all,
       canStillBeOut = !state.isRunning,
     )
   }
@@ -657,7 +652,6 @@ internal fun JourneyRow(journey: LocalDate, today: LocalDate, begunOn: LocalDate
   if (editing) {
     StartDateDialog(
       begunOn = begunOn,
-      clearsRecords = false,
       initial = journey,
       title = "Change start date",
       confirmLabel = "Save",

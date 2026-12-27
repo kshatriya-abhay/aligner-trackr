@@ -34,8 +34,16 @@ data class TrackerState(
   /** Remind on each set's first day, at [setReminderMinute] past midnight. */
   val setReminderOn: Boolean = false,
   val setReminderMinute: Int = 9 * 60,
+  /** When the user last said the aligners are still out, if they were asked. */
+  val stillOutAt: Long? = null,
 ) {
   val isRunning: Boolean get() = runningSince != null
+
+  /**
+   * When to ask whether a removal still running was forgotten: an hour past the daily limit, and
+   * at least 3 hours in. Counted again from each "Still out" ([stillOutAt]). Null when not running.
+   */
+  val checkAt: Long? get() = runningSince?.let { maxOf(it, stillOutAt ?: 0L) + maxOf(3 * 3_600_000L, limitMs + 3_600_000L) }
   val limitMs: Long get() = limitMinutes * 60_000L
 
   fun allSessions(): List<Session> = if (runningSince != null) sessions + Session(runningSince, null) else sessions
@@ -72,6 +80,26 @@ object DayMath {
    * next day if it must come after [after] (an end after its start, across midnight), and moves
    * back a day if that puts it in the future (23:30 picked at 00:20 means last night).
    */
+  private fun minute(ms: Long) = Math.floorDiv(ms, 60_000L)
+
+  /**
+   * The first of [others] that [s] overlaps, or null. Compared in whole minutes, as they're shown
+   * and picked: one ending at 8:55:40 doesn't clash with one entered as starting at 8:55.
+   */
+  fun clash(s: Session, others: List<Session>, now: Long): Session? = others.firstOrNull {
+    minute(it.start) < minute(s.endOr(now)) && minute(s.start) < minute(it.endOr(now))
+  }
+
+  /**
+   * [s] without the seconds it may share with a neighbour that [clash] lets touch it. Null if that
+   * leaves nothing of it.
+   */
+  fun trimmed(s: Session, others: List<Session>, now: Long): Session? {
+    val start = others.mapNotNull { it.end }.filter { minute(it) == minute(s.start) }.fold(s.start, ::maxOf)
+    val end = s.end?.let { e -> others.map { it.start }.filter { minute(it) == minute(e) && it > start }.fold(e, ::minOf) }
+    return if (start < (end ?: (now + 1))) Session(start, end) else null
+  }
+
   /** The next time the clock shows [hour]:[minute], after [now]: today, or else tomorrow. */
   fun nextAt(hour: Int, minute: Int, now: Long, zone: ZoneId): Long {
     var t = Instant.ofEpochMilli(now).atZone(zone).withHour(hour).withMinute(minute).withSecond(0).withNano(0)

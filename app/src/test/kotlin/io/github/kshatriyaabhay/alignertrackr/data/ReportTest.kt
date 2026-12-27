@@ -94,4 +94,34 @@ class ReportTest {
     assertEquals(listOf(15, 15), Report.pageSizes(30, first = 15, later = 30))
     assertEquals(listOf(15, 30, 29, 2), Report.pageSizes(76, first = 15, later = 30))
   }
+
+  @Test fun aPagePerSetWithItsOwnAverage() {
+    val from = today.minusDays(2)
+    val plan = SetPlan(5, today.minusDays(1), listOf(1, 7, 7)) // set 5: yesterday; 6: from today; 7: later
+    val pages = Report.bySet("A", sessions, limit, now, zone, plan, from, from)
+    assertEquals(listOf("Before set 5", "Set 5", "Set 6"), pages.map { it.title })
+    assertEquals(listOf(listOf(from), listOf(today.minusDays(1)), listOf(today)), pages.map { p -> p.summary.days.map { it.date } })
+    assertEquals(24 * 60 * min - 90 * min, pages[0].summary.averageWornMs)
+    assertEquals(24 * 60 * min - 150 * min, pages[1].summary.averageWornMs)
+    assertNull(pages[2].summary.averageWornMs) // only today so far
+    assertEquals(listOf("Set 6"), Report.bySet("A", sessions, limit, now, zone, plan, from, from, onlyCurrent = true).map { it.title })
+  }
+
+  @Test fun daysAfterTheLastSetKeepAPage() {
+    val from = today.minusDays(2)
+    val pages = Report.bySet("A", sessions, limit, now, zone, SetPlan(3, from.minusDays(10), listOf(5, 6)), from, from)
+    assertEquals(listOf("Set 4", "After set 4"), pages.map { it.title }) // set 3 ended before tracking
+    assertEquals(listOf(today.minusDays(1), today), pages[1].summary.days.map { it.date })
+  }
+
+  @Test fun overallAveragesDaysNotSets() {
+    val from = today.minusDays(4)
+    // Set 1: 3 full days (0, 0 and 90 min out). Set 2: yesterday (150 min out, missed) and today.
+    val pages = Report.bySet("A", sessions, limit, now, zone, SetPlan(1, from, listOf(3, 7)), from, from)
+    val all = Report.overall(pages)
+    assertEquals(24 * 60 * min - 240 * min / 4, all.averageWornMs)
+    assertEquals(3 to 4, all.daysMet to all.fullDays)
+    assertEquals(listOf(0, 1), pages.map { it.summary.daysMissed })
+    assertEquals(5, all.days.size)
+  }
 }

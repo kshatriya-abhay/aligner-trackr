@@ -33,12 +33,14 @@ import io.github.kshatriyaabhay.alignertrackr.data.DayMath
 import io.github.kshatriyaabhay.alignertrackr.data.Session
 import io.github.kshatriyaabhay.alignertrackr.data.formatDuration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /**
  * Fix a mistake: move a session's start or end, delete it, or (with [initial] null) log one you
  * forgot to time. A running session only has a start to move. With [canStillBeOut], a new one can
  * be left without an end: the aligners are still out, so saving it starts the timer from its start.
+ * It can't be saved while it overlaps one of [others]. A new one goes on [day], if given (a past day).
  */
 @Composable
 fun SessionDialog(
@@ -47,19 +49,28 @@ fun SessionDialog(
   onDismiss: () -> Unit,
   onSave: (Session) -> Unit,
   onDelete: (() -> Unit)?,
+  others: List<Session>,
   canStillBeOut: Boolean = false,
+  day: LocalDate? = null,
+  title: String = if (initial == null) "Add a removal" else "Edit removal",
 ) {
+  val zone = ZoneId.systemDefault()
+  val noon = day?.atTime(12, 0)?.atZone(zone)?.toInstant()?.toEpochMilli()
   var stillOut by remember { mutableStateOf(false) }
   val running = (initial != null && initial.end == null) || stillOut
-  var start by remember { mutableLongStateOf(initial?.start ?: (now - 15 * 60_000L)) }
-  var end by remember { mutableLongStateOf(initial?.end ?: now) }
+  var start by remember { mutableLongStateOf(initial?.start ?: noon ?: (now - 15 * 60_000L)) }
+  var end by remember { mutableLongStateOf(initial?.end ?: noon?.plus(30 * 60_000L) ?: now) }
   var picking by remember { mutableStateOf<String?>(null) }
 
-  val valid = start <= now && (running || (end > start && end <= now))
+  val inOrder = start <= now && (running || (end > start && end <= now))
+  val entered = Session(start, if (running) null else end)
+  val clash = if (inOrder) DayMath.clash(entered, others, now) else null
+  val toSave = if (inOrder && clash == null) DayMath.trimmed(entered, others, now) else null
+  val valid = toSave != null
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(if (initial == null) "Add a removal" else "Edit removal") },
+    title = { Text(title) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TimeRow("Taken out", clock(start)) { picking = "start" }
@@ -76,6 +87,7 @@ fun SessionDialog(
         Text(
           if (valid && stillOut) "Out ${formatDuration(now - start)} so far. Saving starts the timer."
           else if (valid) "Duration ${formatDuration((if (running) now else end) - start)}"
+          else if (clash != null) "Overlaps ${clock(clash.start)} – ${clash.end?.let { clock(it) } ?: "now"}. Change the times, or edit that removal."
           else "The end must be after the start, and neither can be in the future.",
           color = if (valid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
           style = MaterialTheme.typography.bodyMedium,
@@ -83,7 +95,7 @@ fun SessionDialog(
       }
     },
     confirmButton = {
-      TextButton(enabled = valid, onClick = { onSave(Session(start, if (running) null else end)) }) { Text("Save") }
+      TextButton(enabled = valid, onClick = { toSave?.let(onSave) }) { Text("Save") }
     },
     dismissButton = {
       Row {
@@ -101,9 +113,14 @@ fun SessionDialog(
       initial = current,
       onDismiss = { picking = null },
       onPick = { h, m ->
-        val zone = ZoneId.systemDefault()
         val picked = DayMath.placeTime(current, h, m, now, zone, after = if (which == "end") start else null)
-        if (which == "start") start = picked else end = picked
+        if (which == "start") {
+          // On an earlier day the end is only a guess until it's picked: it moves along.
+          if (day != null) end = minOf(picked + (end - start), now)
+          start = picked
+        } else {
+          end = picked
+        }
         picking = null
       },
     )

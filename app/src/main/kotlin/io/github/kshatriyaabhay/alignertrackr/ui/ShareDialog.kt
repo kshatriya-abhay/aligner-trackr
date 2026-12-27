@@ -29,13 +29,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 
-private val RANGES = listOf(7, 14, 30)
-
-/** Asks for the patient's name (required) and the period, then hands back what to share. */
+/** Asks for the patient's name (required) and which of [ranges] to cover, then hands back both. */
 @Composable
-fun ShareDialog(initialName: String, onDismiss: () -> Unit, initialDays: Int = 7, onShare: (name: String, days: Int) -> Unit) {
+fun ShareDialog(initialName: String, ranges: List<String>, initialRange: Int, onDismiss: () -> Unit, onShare: (name: String, range: Int) -> Unit) {
   var name by remember { mutableStateOf(initialName) }
-  var days by remember { mutableIntStateOf(initialDays) }
+  var range by remember { mutableIntStateOf(initialRange) }
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { if (initialName.isEmpty()) focus.requestFocus() }
   val valid = name.isNotBlank()
@@ -59,23 +57,23 @@ fun ShareDialog(initialName: String, onDismiss: () -> Unit, initialDays: Int = 7
           modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
         // Connected button group to pick the period.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-          RANGES.forEachIndexed { i, n ->
+        if (ranges.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+          ranges.forEachIndexed { i, label ->
             ToggleButton(
-              checked = days == n,
-              onCheckedChange = { days = n },
+              checked = range == i,
+              onCheckedChange = { range = i },
               modifier = Modifier.weight(1f),
               shapes = when (i) {
                 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                RANGES.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                ranges.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                 else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
               },
-            ) { Text("$n days") }
+            ) { Text(label) }
           }
         }
       }
     },
-    confirmButton = { TextButton(enabled = valid, onClick = { onShare(name.trim(), days) }) { Text("Share PDF") } },
+    confirmButton = { TextButton(enabled = valid, onClick = { onShare(name.trim(), range) }) { Text("Share PDF") } },
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
   )
 }

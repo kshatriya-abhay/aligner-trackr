@@ -127,12 +127,12 @@ cold() { # cold start, wait, and check the app survived
 onboard() { # on the welcome screen (fresh install, or updated from 1.0): begin today, with the alarm on
   ui has "Begin aligner journey" || return 0
   ui tap "Begin aligner journey" || { echo "No Begin aligner journey button"; return 1; }
-  ui wait "Next" || { echo "No start date dialog"; return 1; }
+  ui wait "Next" || { echo "No start date step"; return 1; }
   ui tap "Next" || { echo "No Next button"; return 1; }
-  # Releases from 1.4 on ask which set is worn (set 1, a week each, two more); earlier ones don't.
+  # Releases from 1.4 on ask which set is worn (here set 1 of 3, 10 days each); earlier ones don't.
   sleep 1
   if ui has "Which set are you on?"; then
-    ui tap "Raise sets after this one" && ui tap "Raise sets after this one" || { echo "No sets-after stepper"; return 1; }
+    ui tap "Total sets" && ui type "3" || { echo "Couldn't enter the total sets"; return 1; }
     ui tap "Next" || { echo "No Next button on the sets step"; return 1; }
   fi
   ui wait "Turn on alarm" || { echo "No put-back alarm step"; return 1; }

@@ -86,4 +86,31 @@ class DayMathTest {
     val earlier = DayMath.nextAt(10, 0, now, zone)
     assertEquals((24 * 60 - 30) * 60_000L, earlier - now)
   }
+
+  @Test fun overlapsAreFoundButTouchingIsFine() {
+    val m = 60_000L
+    val other = Session(100 * m + 10_000, 120 * m + 40_000)
+    val now = 500 * m
+    assertEquals(other, DayMath.clash(Session(110 * m, 130 * m), listOf(other), now))
+    assertEquals(other, DayMath.clash(Session(90 * m, 200 * m), listOf(other), now))
+    assertEquals(other, DayMath.clash(Session(90 * m, null), listOf(other), now)) // still out, across it
+    assertEquals(null, DayMath.clash(Session(120 * m, 130 * m), listOf(other), now))
+    assertEquals(null, DayMath.clash(Session(90 * m, 100 * m), listOf(other), now))
+    val running = Session(400 * m, null)
+    assertEquals(running, DayMath.clash(Session(390 * m, 410 * m), listOf(running), now))
+    // Entered as starting at the minute the other ended: the shared seconds go.
+    assertEquals(Session(120 * m + 40_000, 130 * m), DayMath.trimmed(Session(120 * m, 130 * m), listOf(other), now))
+    assertEquals(Session(90 * m, 100 * m + 10_000), DayMath.trimmed(Session(90 * m, 100 * m + 30_000), listOf(other), now))
+  }
+
+  @Test fun asksAboutALongRemovalAnHourPastTheLimit() {
+    val h = 3_600_000L
+    val state = TrackerState(emptyList(), 10 * h, 120)
+    assertEquals(13 * h, state.checkAt)
+    assertEquals(15 * h, state.copy(limitMinutes = 240).checkAt)
+    assertEquals(13 * h, state.copy(limitMinutes = 30).checkAt)
+    assertEquals(17 * h, state.copy(stillOutAt = 14 * h).checkAt)
+    assertEquals(13 * h, state.copy(stillOutAt = 5 * h).checkAt) // from an earlier removal
+    assertEquals(null, state.copy(runningSince = null).checkAt)
+  }
 }
