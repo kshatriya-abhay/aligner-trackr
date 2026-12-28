@@ -2,21 +2,44 @@
 
 An Android app that tracks how long your clear aligners are out of your mouth each day.
 
-<p>
-  <img src="docs/screenshots/main.gif" width="250" alt="The Time tab while the aligners are out, ticking, in light and then dark mode: 1 hour 20 minutes out today and 39 minutes left of the 2-hour limit, the put-back alarm's time with Change and Cancel, 3 removals today and 6 of 7 days on track">
-  <img src="docs/screenshots/sets.gif" width="250" alt="The Sets tab in light and then dark mode: set 5, day 8 of 10, with a wavy progress bar and set 6 in 3 days, above the list of sets and their dates">
-  <img src="docs/screenshots/stats.gif" width="250" alt="Detailed stats for the last 7 days in light and then dark mode: 22 hours 14 minutes worn on average, the goal met on 5 of 6 days, and a chart of wear time per day against the 22-hour goal with one day below it in red">
-</p>
+<table>
+  <tr>
+    <th>Time</th>
+    <th>Sets</th>
+    <th>Stats</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/main.gif" width="250" alt="The Time tab while the aligners are out, ticking, in light and then dark mode: 1 hour 20 minutes out today and 39 minutes left of the 2-hour limit, the put-back alarm's time with Change and Cancel, 3 removals today and 6 of 7 days on track"></td>
+    <td><img src="docs/screenshots/sets.gif" width="250" alt="The Sets tab in light and then dark mode: set 5, day 8 of 10, with a wavy progress bar and set 6 in 3 days, above the list of sets and their dates"></td>
+    <td><img src="docs/screenshots/stats.gif" width="250" alt="Detailed stats for the last 7 days in light and then dark mode: 22 hours 14 minutes worn on average, the goal met on 5 of 6 days, and a chart of wear time per day against the 22-hour goal with one day below it in red"></td>
+  </tr>
+</table>
 
-<p>
-  <img src="docs/screenshots/widget.gif" width="300" alt="The timer notification with its progress bar above two home screen widgets, all counting down the time left today, in light and then dark mode: a 3 by 2 widget with the next set's date, Dec 30, in a side panel, and a one-row widget with the time, the next set and a stop button">
-  <img src="docs/screenshots/status-bar.gif" width="400" alt="The status bar while the aligners are out: a chip with a tooth counts down the time left before the daily limit">
-  <img src="docs/screenshots/watch.gif" width="230" alt="The watch app on a round watch: 1 hour 52 minutes left today. Take out is held, the ring changes colour, and the time counts down above a Put in button">
-</p>
+<table>
+  <tr>
+    <th>Notification and widgets</th>
+    <th>Status bar</th>
+  </tr>
+  <tr>
+    <td rowspan="3"><img src="docs/screenshots/widget.gif" width="330" alt="The timer notification with its progress bar above two home screen widgets, all counting down the time left today, in light and then dark mode: a 3 by 2 widget with the next set's date, Dec 30, in a side panel, and a one-row widget with the time, the next set and a stop button"></td>
+    <td><img src="docs/screenshots/status-bar.gif" width="446" alt="The status bar while the aligners are out: a chip with a tooth counts down the time left before the daily limit"></td>
+  </tr>
+  <tr>
+    <th>Wear OS</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/watch.gif" width="300" alt="The watch app on a round watch: 1 hour 52 minutes left today. Take out is held, the ring changes colour, and the time counts down above a Put in button"></td>
+  </tr>
+</table>
 
-<p>
-  <img src="docs/screenshots/report.png" width="700" alt="Two pages of a PDF wear report for a sample patient: a summary with a bar per set for its average wear time and red dots for days below the goal, and set 1's page with a chart and a table of wear time per day">
-</p>
+<table>
+  <tr>
+    <th>PDF wear report</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/report.png" width="802" alt="Two pages of a PDF wear report for a sample patient: a summary with a bar per set for its average wear time and red dots for days below the goal, and set 1's page with a chart and a table of wear time per day"></td>
+  </tr>
+</table>
 
 - A running total of out-of-tray time that resets at local midnight. A removal that crosses midnight is split between the two days.
 - A daily limit (2 hours by default, adjustable in 15-minute steps), with an alert when you reach it.
